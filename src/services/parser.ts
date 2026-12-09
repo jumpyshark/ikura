@@ -1,5 +1,6 @@
 import type { ExpenseDraft } from '../types/expense';
 import type { MerchantRule } from './database';
+import { categoryFromKeywords, findKnownMerchant, merchantCatalog } from './merchants';
 
 export interface PositionedTextLine {
   text: string;
@@ -30,40 +31,8 @@ const excludedLabels = /商品合計|値引(?:き)?合計|割引(?:き)?合計|�
 /** Common header/footer noise lines to ignore when guessing merchant names */
 const storeNoise = /領収|レシート|請求書|適格請求書|納品書|電話|TEL|FAX|日時|担当|支払い完了|利用履歴|取引履歴|決済完了|住所|都道府県|登録番号|T\d{13}|責No|レジ|ありがとう|インボイス|店舗コード|売上票|http|www/iu;
 
-/** Canonical merchants commonly printed as logos or split across several OCR lines. */
-const knownMerchants: Array<{ name: string; category: string; aliases: string[]; pattern?: RegExp }> = [
-  { name:'ヨドバシカメラ', category:'その他', aliases:['ヨドバシカメラ','Yodobashi Camera','ヨドバシ'] },
-  { name:'ビックカメラ', category:'その他', aliases:['ビックカメラ','ビッグカメラ','Bic Camera'] },
-  { name:'セブン-イレブン', category:'食費', aliases:['セブン-イレブン','セブンイレブン','7-Eleven'], pattern:/(?:^|[^\d])7\s*[-‐ー]?\s*11(?:[^\d]|$)/imu },
-  { name:'ファミリーマート', category:'食費', aliases:['ファミリーマート','FamilyMart','ファミマ'] },
-  { name:'ローソン', category:'食費', aliases:['ローソン','LAWSON'] },
-  { name:'ミニストップ', category:'食費', aliases:['ミニストップ','MINISTOP'] },
-  { name:'イオン', category:'食費', aliases:['イオン','AEON'] },
-  { name:'イトーヨーカドー', category:'食費', aliases:['イトーヨーカドー','イトーヨーカ堂'] },
-  { name:'西友', category:'食費', aliases:['西友','SEIYU'] },
-  { name:'業務スーパー', category:'食費', aliases:['業務スーパー'] },
-  { name:'オーケー', category:'食費', aliases:['オーケーストア','OKストア'] },
-  { name:'ドン・キホーテ', category:'日用品', aliases:['ドン・キホーテ','ドンキホーテ','Don Quijote'] },
-  { name:'マツモトキヨシ', category:'日用品', aliases:['マツモトキヨシ','マツキヨ'] },
-  { name:'ウエルシア', category:'日用品', aliases:['ウエルシア','Welcia'] },
-  { name:'スギ薬局', category:'日用品', aliases:['スギ薬局'] },
-  { name:'ダイソー', category:'日用品', aliases:['ダイソー','DAISO'] },
-  { name:'ユニクロ', category:'その他', aliases:['ユニクロ','UNIQLO'] },
-  { name:'ニトリ', category:'日用品', aliases:['ニトリ','NITORI'] },
-  { name:'マクドナルド', category:'食費', aliases:['マクドナルド',"McDonald's",'McDonalds'] },
-  { name:'スターバックス', category:'食費', aliases:['スターバックス','Starbucks'] },
-];
-
-/** Automatic category hints based on merchant name keywords */
-const categoryHints: Array<[RegExp, string]> = [
-  [/薬局|ドラッグ|クリニック|病院|医院|調剤|サプリ/, '日用品'],
-  [/駅|鉄道|交通|タクシー|バス|JR|Suica|PASMO|ICOCA|高速|駐車場|コインパーキング|ガソリン|給油|エネオス|出光|コスモ/i, '交通費'],
-  [/レストラン|食堂|カフェ|珈琲|喫茶|寿司|ラーメン|焼肉|弁当|居酒屋|バル|ベーカリー|パン|ファストフード|マクドナルド|すき家|吉野家|ガスト|サイゼリヤ|スターバックス/, '食費'],
-  [/スーパー|マート|市場|青果|酒店|精肉|鮮魚|食品|イオン|イトーヨーカ堂|西友|ライフ|業務スーパー|オーケー/, '食費'],
-  [/100円|ダイソー|キャンドゥ|セリア|日用品|ホームセンター|コーナン|カインズ|ニトリ|マツモトキヨシ|ウエルシア|スギ薬局|ココカラファイン/, '日用品'],
-  [/書店|文具|本屋|ブック/, 'その他'],
-  [/ユニクロ|GU|ZARA|服|衣料|アパレル/, 'その他'],
-];
+/** 7-Eleven logos are often read as bare digits ("7-11"), which aliases cannot cover. */
+const sevenElevenDigits = /(?:^|[^\d])7\s*[-‐ー]?\s*11(?:[^\d]|$)/imu;
 
 /** Fixes common OCR label or text misrecognitions */
 const ocrCorrections: Array<[RegExp, string]> = [
@@ -79,9 +48,23 @@ const ocrCorrections: Array<[RegExp, string]> = [
   [/セブン\s*[-ー‐]?\s*イレブン/gu, 'セブン-イレブン'],
 ];
 
+/**
+ * Re-attaches voiced marks that OCR/half-width conversion separated from their kana
+ * ("テ゛ ビ゛ ット" → "デビット"), then closes the gaps left inside that katakana word.
+ */
+export function repairKana(value: string): string {
+  if (!/[\u3099\u309A\u309B\u309C\uFF9E\uFF9F]/.test(value)) return value;
+  return value
+    .replace(/[\u309B\uFF9E]/g, '\u3099').replace(/[\u309C\uFF9F]/g, '\u309A')
+    .replace(/[\s\u3000]+([\u3099\u309A])/g, '$1')
+    .normalize('NFC')
+    .replace(/[\u3099\u309A]/g, '') // marks that could not combine (e.g. "デ゛") are noise
+    .replace(/(?<=[\p{Script=Katakana}ー])[\s\u3000]+(?=[\p{Script=Katakana}ー])/gu, '');
+}
+
 /** Normalizes OCR raw text (Unicode NFKC, dash unifying, applying OCR fixups) */
 export function normalize(value: string): string {
-  let normalized = value.normalize('NFKC').replace(/[‐‑‒–—―]/g, '-').trim();
+  let normalized = repairKana(value.normalize('NFKC')).replace(/[‐‑‒–—―−]/g, '-').trim();
   for (const [pattern, replacement] of ocrCorrections) {
     normalized = normalized.replace(pattern, replacement);
   }
@@ -91,11 +74,6 @@ export function normalize(value: string): string {
 /** Removes all whitespace after normalizing */
 export function compact(value: string): string {
   return normalize(value).replace(/\s+/g, '');
-}
-
-/** Standardized key generator for merchant matching */
-function merchantKey(value: string): string {
-  return compact(value).replace(/[・.\-_'’`]/g, '').toLocaleLowerCase('ja-JP');
 }
 
 /** Repairs digit character misreads in currency contexts (e.g. O->0, l->1, S->5) */
@@ -124,7 +102,7 @@ function repairDigitMisreads(text: string): string {
 /** Extracts monetary values from normalized text */
 export function amounts(value: string): Array<{ value: number; currency: boolean }> {
   const repaired = repairDigitMisreads(normalize(value));
-  const matches = [...repaired.matchAll(/([¥￥]\s*)?(-?\s*\d{1,3}(?:(?:\s*[,，]\s*|\s+)\d{3})+|-?\s*\d+)(\s*円)?/g)];
+  const matches = [...repaired.matchAll(/([¥￥]\s*|JPY\s*)?(-?\s*\d{1,3}(?:(?:\s*[,，]\s*|\s+)\d{3})+|-?\s*\d+)(\s*(?:円|yen\b|JPY\b))?/gi)];
 
   return matches
     .map((match) => {
@@ -138,33 +116,19 @@ export function amounts(value: string): Array<{ value: number; currency: boolean
 
 /** Detects store/merchant name and infers category */
 export function detectMerchant(lines: string[], rules: MerchantRule[]) {
-  const topText = merchantKey(lines.slice(0, 14).join('\n'));
 
-  // 1. Check against DB merchant rules & aliases
-  for (const rule of rules) {
-    if (rule.aliases.some((alias) => topText.includes(merchantKey(alias)))) {
-      return {
-        name: rule.name,
-        category: rule.category,
-        storeConfidence: 1.0,
-        categoryConfidence: 0.85,
-      };
-    }
+  // 1. User/DB merchant rules win over the built-in catalog.
+  const custom = rules.length ? findKnownMerchant(lines.slice(0, 14), rules, false) : undefined;
+  if (custom) {
+    return { name: custom.name, category: custom.category, storeConfidence: 1.0, categoryConfidence: 0.85 };
   }
 
-  // 2. Prefer a canonical built-in merchant even when OCR splits its logo over lines.
-  const merchantArea = lines.slice(0, 20).join('\n');
-  const merchantAreaKey = merchantKey(merchantArea);
-  const known = knownMerchants.find((merchant) =>
-    merchant.aliases.some((alias) => merchantAreaKey.includes(merchantKey(alias))) || merchant.pattern?.test(merchantArea)
-  );
+  // 2. Built-in chain catalog (handles logos split over lines and short aliases safely).
+  const merchantArea = lines.slice(0, 20);
+  const known = findKnownMerchant(merchantArea) ??
+    (sevenElevenDigits.test(merchantArea.join('\n')) ? merchantCatalog.find((m) => m.name === 'セブン-イレブン') : undefined);
   if (known) {
-    return {
-      name: known.name,
-      category: known.category,
-      storeConfidence: 0.98,
-      categoryConfidence: 0.9,
-    };
+    return { name: known.name, category: known.category, storeConfidence: 0.98, categoryConfidence: 0.9 };
   }
 
   // 3. Explicit label match (e.g. 店舗名: XXX)
@@ -186,14 +150,14 @@ export function detectMerchant(lines: string[], rules: MerchantRule[]) {
   });
 
   const name = explicitName || generic || fallback || '';
-  const hinted = categoryHints.find(([re]) => re.test(name));
+  const hinted = categoryFromKeywords(name);
 
   const storeConfidence = explicitName ? 0.95 : generic ? 0.75 : fallback ? 0.5 : 0;
   const categoryConfidence = hinted ? 0.65 : 0.25;
 
   return {
     name,
-    category: hinted?.[1] ?? 'その他',
+    category: hinted ?? 'その他',
     storeConfidence,
     categoryConfidence,
   };
