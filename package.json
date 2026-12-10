@@ -14,7 +14,7 @@
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
     "@zhanziyang/expo-text-extractor": "1.0.2",
-    "expo": "~56.0.23",
+    "expo": "~56.0.24",
     "expo-camera": "~56.0.8",
     "expo-image-picker": "~56.0.25",
     "expo-modules-core": "~56.0.27",
