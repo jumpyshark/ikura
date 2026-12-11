@@ -75,6 +75,11 @@ async function initialize() {
       alias TEXT UNIQUE NOT NULL
     );
   `);
+  // v3: category tags. Older rows keep their single category and are read as one tag.
+  const columns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(expenses)');
+  if (!columns.some((column) => column.name === 'categories')) {
+    await db.execAsync('ALTER TABLE expenses ADD COLUMN categories TEXT');
+  }
   await db.withExclusiveTransactionAsync(async (txn) => {
     for (const merchant of merchantSeeds) {
       await txn.runAsync(
