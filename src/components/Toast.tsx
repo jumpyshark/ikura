@@ -24,7 +24,7 @@ export function Toast({ toast, onHide }: { toast?: ToastMessage; onHide: () => v
 }
 
 const s = StyleSheet.create({
-  toast: { position: 'absolute', left: 16, right: 16, bottom: 84, zIndex: 1000, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, backgroundColor: '#1E1617', paddingVertical: 13, paddingHorizontal: 16, borderRadius: 14, elevation: 8, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
+  toast: { position: 'absolute', left: 16, right: 16, bottom: 74, zIndex: 1000, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, backgroundColor: '#1E1617', paddingVertical: 13, paddingHorizontal: 16, borderRadius: 14, elevation: 8, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
   text: { color: 'white', fontWeight: '700', flexShrink: 1 },
   actionButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, height: 32, minWidth: 32, paddingHorizontal: 8, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.12)' },
   action: { color: '#FFB596', fontWeight: '900', fontSize: 13 },

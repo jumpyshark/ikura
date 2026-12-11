@@ -170,6 +170,8 @@ export default function App() {
       <View style={s.brand}><View style={s.roe}><View style={s.roeShine} /></View><Text style={s.wordmark}>ikura</Text></View>
       {showMonth && <MonthSwitcher label={monthLabel(month)} onPrev={() => setMonth(shiftMonth(month, -1))} onNext={() => setMonth(shiftMonth(month, 1))} />}
     </View>
+    {/* Content area ends at the tab bar, so the pill and toast sit above it on every device (incl. the iPhone home-indicator inset). */}
+    <View style={s.content}>
     <ScrollView ref={scroller} contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
       {tab !== 'batch' && tab !== 'add' && batch.length > 0 && <Pressable accessibilityRole="button" style={s.resume} onPress={backToBatch}><Ionicons name="documents-outline" size={18} color={color.ikuraDeep}/><Text style={s.resumeText}>未保存の読み取り結果 {batch.length}件</Text><Ionicons name="chevron-forward" size={16} color={color.ikuraDeep}/></Pressable>}
       {tab === 'home' && <HomeScreen monthNumber={Number(month.slice(5))} total={total} budget={settings.monthlyBudget} count={monthly.length} categories={categories} multiTag={hasMultiTag} recent={recent} edit={edit} remove={confirmRemove} />}
@@ -188,6 +190,7 @@ export default function App() {
       </View>
     </View>}
     <Toast toast={toast} onHide={() => setToast(undefined)} />
+    </View>
     <SafeAreaView style={s.navSafe} edges={['bottom']}><View style={s.nav}>
       {tabs.map(([key, label, active, idle]) => { const on = tab === key; return <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={label} style={s.navItem} onPress={() => { if(busy.current) return; setTab(key); }}>
         <Ionicons name={on ? active : idle} size={23} color={on ? color.ikura : color.muted} />
@@ -206,10 +209,11 @@ const s = StyleSheet.create({
   roe: { width: 16, height: 16, borderRadius: 8, backgroundColor: color.ikura },
   roeShine: { position: 'absolute', top: 3, left: 4, width: 5, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.8)' },
   wordmark: { fontFamily: font.displayHeavy, fontSize: 26, color: color.ink, letterSpacing: -0.8 },
-  page: { width: '100%', maxWidth: 680, alignSelf: 'center', paddingHorizontal: space.lg, paddingBottom: 150 },
+  page: { width: '100%', maxWidth: 680, alignSelf: 'center', paddingHorizontal: space.lg, paddingBottom: 96 },
   resume: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: color.ikuraSoft, padding: 12, borderRadius: 14, marginBottom: space.md },
   resumeText: { flex: 1, color: color.ikuraDeep, fontWeight: '800' },
-  dock: { position: 'absolute', left: 0, right: 0, bottom: 80, alignItems: 'flex-end', paddingRight: space.lg, zIndex: 50 },
+  content: { flex: 1 },
+  dock: { position: 'absolute', left: 0, right: 0, bottom: space.md, alignItems: 'flex-end', paddingRight: space.lg, zIndex: 50 },
   pill: { flexDirection: 'row', alignItems: 'center', backgroundColor: color.surface, borderRadius: 30, padding: 5, borderWidth: StyleSheet.hairlineWidth, borderColor: color.line, shadowColor: '#3A1A10', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.16, shadowRadius: 14, elevation: 6 },
   pillItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, height: 46, minWidth: 50, paddingHorizontal: 13, borderRadius: 23 },
   pillPressed: { backgroundColor: color.sunken },
