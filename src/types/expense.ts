@@ -16,6 +16,10 @@ export type ExpenseDraft = {
   amountCandidates?: string[];
   /** True when OCR found no date and today's date was filled in for the user to check. */
   dateGuessed?: boolean;
+  /** Form-only: the user picked categories by hand, so suggestions must not overwrite them. */
+  categoryTouched?: boolean;
+  /** Form-only: where the suggested categories came from (shown as a hint). */
+  categorySource?: 'history' | 'catalog' | 'keyword';
 };
 
 export type Expense = ExpenseDraft & { id: string; imageUri?: string; createdAt?: number };

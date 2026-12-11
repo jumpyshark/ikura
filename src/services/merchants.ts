@@ -553,3 +553,24 @@ export function categoryFromKeywords(name: string): string | undefined {
   const value = name.normalize('NFKC');
   return categoryKeywords.find(([re]) => re.test(value))?.[1];
 }
+
+/**
+ * Item words printed on receipts, used when the store itself says nothing about the category
+ * (e.g. an unknown local shop). Each hit scores one point for its category.
+ */
+const itemKeywords: Array<[RegExp, string]> = [
+  [/レギュラー|ハイオク|軽油|給油|ガソリン|駐車(?:料|場)?|入庫|出庫|乗車|運賃|乗車券|特急券|定期券|高速料金|洗車/gu, '交通費'],
+  [/処方|調剤|診察|診療|初診|再診|保険点数|自己負担|薬剤|医療費|領収金額\(保険\)|検査料/gu, '医療'],
+  [/入場|観覧|鑑賞|チケット|ルーム料|室料|ゲーム|プレイ料|フリータイム|コース料金|レンタル料|受講/gu, '娯楽'],
+  [/洗剤|柔軟剤|ティッシュ|トイレット|キッチンペーパー|シャンプー|リンス|ボディソープ|歯ブラシ|歯磨|電池|ゴミ袋|ごみ袋|マスク|ラップ|スポンジ|ハンドソープ|生理用|おむつ|オムツ|綿棒|消臭|芳香/gu, '日用品'],
+  [/弁当|おにぎり|パン|サンド|牛乳|卵|たまご|豆腐|納豆|野菜|キャベツ|トマト|玉ねぎ|肉|鶏|豚|牛|魚|刺身|寿司|米|麺|うどん|そば|ラーメン|カレー|コーヒー|珈琲|紅茶|お茶|茶|ジュース|ドリンク|ビール|酒|ワイン|菓子|チョコ|アイス|ヨーグルト|定食|ランチ|セット|ご飯|飲料|食品|惣菜/gu, '食費'],
+];
+
+/** Category from item lines; needs at least two hits and a clear winner. */
+export function categoryFromText(lines: string[]): string | undefined {
+  const text = lines.join('\n').normalize('NFKC');
+  const scores = itemKeywords.map(([re, category]) => [category, text.match(re)?.length ?? 0] as const).sort((a, b) => b[1] - a[1]);
+  const [best, second] = scores;
+  if (!best || best[1] < 2 || (second && best[1] - second[1] < 2 && best[1] < second[1] * 2)) return undefined;
+  return best[0];
+}
