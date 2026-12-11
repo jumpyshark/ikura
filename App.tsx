@@ -19,6 +19,7 @@ import { HomeScreen } from './src/screens/HomeScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { StatsScreen } from './src/screens/StatsScreen';
 import { MonthSwitcher } from './src/ui/kit';
+import { UiPrefsContext } from './src/ui/prefs';
 import { color, font, space, yen } from './src/ui/theme';
 import appConfig from './app.json';
 
@@ -163,7 +164,8 @@ export default function App() {
   if (!ready || !fontsLoaded) return <SafeAreaProvider><SafeAreaView style={[s.safe, s.center]}><ActivityIndicator color={color.ikura} /></SafeAreaView></SafeAreaProvider>;
   const showMonth = tab === 'home' || tab === 'stats';
   const openManual = () => { if (busy.current) return; resetForm(); setDraft(withSuggestedPayment(blank(), expenses, settings.defaultPaymentMethod)); setTab('add'); };
-  return <SafeAreaProvider><SafeAreaView style={s.safe} edges={['top','left','right']}><StatusBar style="dark" />
+  const labels = Boolean(settings.showButtonLabels);
+  return <UiPrefsContext.Provider value={{ showButtonLabels: labels }}><SafeAreaProvider><SafeAreaView style={s.safe} edges={['top','left','right']}><StatusBar style="dark" />
     <View style={s.header}>
       <View style={s.brand}><View style={s.roe}><View style={s.roeShine} /></View><Text style={s.wordmark}>ikura</Text></View>
       {showMonth && <MonthSwitcher label={monthLabel(month)} onPrev={() => setMonth(shiftMonth(month, -1))} onNext={() => setMonth(shiftMonth(month, 1))} />}
@@ -179,10 +181,10 @@ export default function App() {
     </ScrollView>
     {(tab === 'home' || tab === 'history') && <View style={s.dock} pointerEvents="box-none">
       <View style={s.pill}>
-        <Pressable accessibilityRole="button" accessibilityLabel="手入力で追加" style={({ pressed }) => [s.pillItem, pressed && s.pillPressed]} onPress={openManual}><Ionicons name="create-outline" size={19} color={color.ink} /><Text style={s.pillText}>手入力</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="手入力で追加" style={({ pressed }) => [s.pillItem, pressed && s.pillPressed]} onPress={openManual}><Ionicons name="create-outline" size={labels ? 19 : 22} color={color.ink} />{labels && <Text style={s.pillText}>手入力</Text>}</Pressable>
         <View style={s.pillDivider} />
-        <Pressable accessibilityRole="button" accessibilityLabel="写真を選択" style={({ pressed }) => [s.pillItem, pressed && s.pillPressed]} onPress={openGallery}><Ionicons name="images-outline" size={19} color={color.ink} /><Text style={s.pillText}>画像</Text></Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="カメラで撮影" style={({ pressed }) => [s.pillCamera, pressed && { backgroundColor: color.ikuraDeep }]} onPress={openCamera}><Ionicons name="camera" size={20} color="white" /><Text style={[s.pillText, { color: 'white' }]}>撮影</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="写真を選択" style={({ pressed }) => [s.pillItem, pressed && s.pillPressed]} onPress={openGallery}><Ionicons name="images-outline" size={labels ? 19 : 22} color={color.ink} />{labels && <Text style={s.pillText}>画像</Text>}</Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="カメラで撮影" style={({ pressed }) => [s.pillCamera, pressed && { backgroundColor: color.ikuraDeep }]} onPress={openCamera}><Ionicons name="camera" size={labels ? 20 : 24} color="white" />{labels && <Text style={[s.pillText, { color: 'white' }]}>撮影</Text>}</Pressable>
       </View>
     </View>}
     <Toast toast={toast} onHide={() => setToast(undefined)} />
@@ -193,7 +195,7 @@ export default function App() {
       </Pressable>; })}
     </View></SafeAreaView>
     <CaptureFlow key={captureSession} visible={captureVisible} entry={captureEntry} focusUri={imageUri} onClose={()=>setCaptureVisible(false)} onDiscard={resetForm} onComplete={acceptImages} onDirty={setCaptureDirty}/>
-  </SafeAreaView></SafeAreaProvider>;
+  </SafeAreaView></SafeAreaProvider></UiPrefsContext.Provider>;
 }
 
 const s = StyleSheet.create({
@@ -209,10 +211,10 @@ const s = StyleSheet.create({
   resumeText: { flex: 1, color: color.ikuraDeep, fontWeight: '800' },
   dock: { position: 'absolute', left: 0, right: 0, bottom: 80, alignItems: 'center', zIndex: 50 },
   pill: { flexDirection: 'row', alignItems: 'center', backgroundColor: color.surface, borderRadius: 30, padding: 5, borderWidth: StyleSheet.hairlineWidth, borderColor: color.line, shadowColor: '#3A1A10', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.16, shadowRadius: 14, elevation: 6 },
-  pillItem: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 46, paddingHorizontal: 14, borderRadius: 23 },
+  pillItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, height: 46, minWidth: 50, paddingHorizontal: 13, borderRadius: 23 },
   pillPressed: { backgroundColor: color.sunken },
   pillDivider: { width: StyleSheet.hairlineWidth, height: 22, backgroundColor: color.line },
-  pillCamera: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 46, paddingHorizontal: 18, borderRadius: 23, backgroundColor: color.ikura, marginLeft: 4 },
+  pillCamera: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 46, minWidth: 64, paddingHorizontal: 18, borderRadius: 23, backgroundColor: color.ikura, marginLeft: 4 },
   pillText: { fontSize: 13, fontWeight: '800', color: color.ink },
   navSafe: { backgroundColor: color.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
   nav: { flexDirection: 'row' },

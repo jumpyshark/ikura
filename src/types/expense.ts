@@ -28,4 +28,4 @@ export type ExpenseDraft = {
 
 export type Expense = ExpenseDraft & { id: string; imageUri?: string; createdAt?: number };
 
-export type AppSettings = { monthlyBudget: number; categories: string[]; developerMode?: boolean; defaultPaymentMethod?: string };
+export type AppSettings = { monthlyBudget: number; categories: string[]; developerMode?: boolean; defaultPaymentMethod?: string; showButtonLabels?: boolean };

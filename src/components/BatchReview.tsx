@@ -21,7 +21,7 @@ export function BatchReview({ rows, duplicateKeys, saving, onToggle, onToggleAll
   return <View style={{ gap: space.md }}>
     <View style={s.heading}>
       <View><Text style={text.title}>読み取り結果</Text><Text style={text.small}>{rows.length}件、タップで編集</Text></View>
-      <Button size="sm" variant="quiet" icon={allSelected ? 'remove-circle-outline' : 'checkmark-done'} label={allSelected ? 'すべて解除' : 'すべて選択'} onPress={() => onToggleAll(!allSelected)} />
+      <Button size="sm" variant="quiet" icon={allSelected ? 'remove-circle-outline' : 'checkmark-done'} label={allSelected ? 'すべて解除' : 'すべて選択'} keepLabel onPress={() => onToggleAll(!allSelected)} />
     </View>
     <Surface>
       {rows.map((row, i) => {
@@ -52,7 +52,7 @@ export function BatchReview({ rows, duplicateKeys, saving, onToggle, onToggleAll
     </Surface>
     <ButtonRow>
       <Button variant="danger" icon="trash-outline" label="破棄" accessibilityLabel="読み取り結果を破棄" onPress={onDiscard} />
-      <Button grow variant="primary" icon="checkmark" disabled={!selected.length || saving} onPress={onSave} label={selected.length ? `${selected.length}件を保存（${yen(total)}）` : '保存する項目を選択'} />
+      <Button grow variant="primary" icon="checkmark" disabled={!selected.length || saving} onPress={onSave} keepLabel label={selected.length ? `${selected.length}件を保存（${yen(total)}）` : '保存する項目を選択'} />
     </ButtonRow>
   </View>;
 }
