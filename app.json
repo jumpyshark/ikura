@@ -2,6 +2,7 @@
   "expo": {
     "name": "ikura",
     "slug": "receiptlog",
+    "scheme": "ikura",
     "version": "0.2.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
@@ -10,7 +11,9 @@
       "bundleIdentifier": "com.jumpyshark.receiptlog",
       "infoPlist": {
         "CFBundleDevelopmentRegion": "ja",
-        "CFBundleLocalizations": ["ja"]
+        "CFBundleLocalizations": [
+          "ja"
+        ]
       }
     },
     "android": {
@@ -20,17 +23,51 @@
       "bundler": "metro"
     },
     "plugins": [
-      ["expo-camera", {
-        "cameraPermission": "レシートを撮影するためにカメラを使用します。",
-        "recordAudioAndroid": false,
-        "microphonePermission": false,
-        "barcodeScannerEnabled": false
-      }],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "レシートを撮影するためにカメラを使用します。",
+          "recordAudioAndroid": false,
+          "microphonePermission": false,
+          "barcodeScannerEnabled": false
+        }
+      ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "レシートや決済履歴の画像を読み込むために写真へのアクセスを使用します。",
+          "photosPermission": "レシートや決済履歴の画像、最新のスクリーンショットを読み取るために写真へのアクセスを使用します。",
           "cameraPermission": "レシートを撮影するためにカメラを使用します。"
+        }
+      ],
+      [
+        "expo-sharing",
+        {
+          "ios": {
+            "enabled": true,
+            "activationRule": {
+              "supportsImageWithMaxCount": 10
+            }
+          },
+          "android": {
+            "enabled": true,
+            "singleShareMimeTypes": [
+              "image/*"
+            ],
+            "multipleShareMimeTypes": [
+              "image/*"
+            ]
+          }
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "レシートや決済履歴の画像、最新のスクリーンショットを読み取るために写真へのアクセスを使用します。",
+          "savePhotosPermission": false,
+          "isAccessMediaLocationEnabled": false,
+          "granularPermissions": [
+            "photo"
+          ]
         }
       ]
     ],
