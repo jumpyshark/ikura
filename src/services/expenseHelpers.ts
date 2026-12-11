@@ -72,7 +72,7 @@ export function isSavable(draft: ExpenseDraft): boolean {
   return Boolean(draft.storeName.trim() && parseLocalDate(draft.date) && Number.isFinite(Number(draft.amount)) && Number(draft.amount) > 0);
 }
 
-export const commonPaymentMethods = ['現金', 'クレジット', 'PayPay', 'PayPayカード', '楽天ペイ', 'd払い', 'au PAY', 'Suica', 'ゆうちょデビット', 'デビット'];
+export const commonPaymentMethods = ['現金', 'クレジット', 'デビット', 'PayPay', 'PayPayカード', '楽天ペイ', 'd払い', 'au PAY', '交通系IC', 'iD', 'QUICPay', 'ゆうちょデビット'];
 
 export type PickedAsset = { width: number; height: number; mimeType?: string | null; fileName?: string | null; uri: string };
 

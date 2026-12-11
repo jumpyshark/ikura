@@ -2,6 +2,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Button } from '../ui/kit';
 
 const accent = '#F2541B';
 
@@ -23,10 +24,10 @@ export function BatchCamera({uris,onPhoto,onDone,onGallery,onRemove,limit=10}:{u
   };
   return <View style={s.root}>
     <View style={s.cameraBox}>
-      {!permission?<ActivityIndicator/>:!permission.granted?<View style={s.message}><Text>撮影にはカメラの許可が必要です。画像の選択はそのまま使えます。</Text><Action label="カメラを許可" onPress={()=>void requestPermission()}/><Action label="端末の設定を開く" onPress={()=>void Linking.openSettings()}/></View>:failed?<View style={s.message}><Text>カメラを起動できませんでした。</Text><Action label="再試行" onPress={()=>{setFailed(false);setRestart(n=>n+1);}}/></View>:foreground?<CameraView key={restart} ref={camera} style={StyleSheet.absoluteFill} facing="back" mode="picture" enableTorch={torch} onCameraReady={()=>setReady(true)} onMountError={()=>{setReady(false);setFailed(true);}}/>:<Text style={s.paused}>カメラは一時停止中です。</Text>}
+      {!permission?<ActivityIndicator/>:!permission.granted?<View style={s.message}><Text>撮影にはカメラの許可が必要です。画像の選択はそのまま使えます。</Text><Button variant="primary" icon="camera-outline" label="カメラを許可" onPress={()=>void requestPermission()}/><Button icon="settings-outline" label="端末の設定を開く" onPress={()=>void Linking.openSettings()}/></View>:failed?<View style={s.message}><Text>カメラを起動できませんでした。</Text><Button icon="refresh" label="再試行" onPress={()=>{setFailed(false);setRestart(n=>n+1);}}/></View>:foreground?<CameraView key={restart} ref={camera} style={StyleSheet.absoluteFill} facing="back" mode="picture" enableTorch={torch} onCameraReady={()=>setReady(true)} onMountError={()=>{setReady(false);setFailed(true);}}/>:<Text style={s.paused}>カメラは一時停止中です。</Text>}
       {permission?.granted && !failed && <>
         <Pressable accessibilityRole="button" accessibilityLabel={torch?'ライトを消す':'ライトをつける'} accessibilityState={{selected:torch,disabled:!ready}} disabled={!ready||shooting} onPress={()=>setTorch(!torch)} style={[s.flash,torch&&s.flashOn,!ready&&{opacity:.4}]} hitSlop={8}>
-          <Ionicons name={torch?'flash':'flash-off'} size={22} color={torch?'#2a2a2a':'white'}/>
+          <Ionicons name={torch?'flash':'flash-off'} size={18} color={torch?'#2a2a2a':'white'}/><Text style={[s.flashText,torch&&{color:'#2a2a2a'}]}>ライト</Text>
         </Pressable>
         <View pointerEvents="none" style={s.hint}><Text style={s.hintText}>{full?`${limit}枚まで撮影しました`:'1枚に1つのレシート'}</Text></View>
       </>}
@@ -34,7 +35,7 @@ export function BatchCamera({uris,onPhoto,onDone,onGallery,onRemove,limit=10}:{u
     {uris.length>0 && <ScrollView horizontal style={s.strip} contentContainerStyle={{gap:8}} showsHorizontalScrollIndicator={false}>{uris.map((uri,i)=><Pressable key={uri+i} accessibilityLabel={`${i+1}枚目を削除`} disabled={shooting} onPress={()=>Alert.alert(`${i+1}枚目を削除しますか？`,'他の画像は残ります。',[{text:'戻る',style:'cancel'},{text:'削除',style:'destructive',onPress:()=>onRemove(i)}])}><Image source={{uri}} style={s.thumb}/><Text style={s.thumbNumber}>{i+1}</Text></Pressable>)}</ScrollView>}
     <View style={s.controls}>
       <Pressable accessibilityRole="button" accessibilityLabel="画像を選択" disabled={shooting} onPress={onGallery} style={[s.side,shooting&&{opacity:.4}]}>
-        <Ionicons name="images-outline" size={26} color="#3a403e"/>
+        <Ionicons name="images-outline" size={22} color="#3a403e"/><Text style={s.sideText}>画像</Text>
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="写真を撮る" disabled={!ready||shooting||full} onPress={()=>void shoot()} style={[s.shutter,(!ready||shooting||full)&&{opacity:.4}]}>{shooting?<ActivityIndicator color={accent}/>:<View style={s.shutterInner}/>}</Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel={`読み取りへ（${uris.length}枚）`} disabled={shooting||!uris.length} onPress={onDone} style={[s.done,(shooting||!uris.length)&&{opacity:.35}]}>
@@ -44,13 +45,13 @@ export function BatchCamera({uris,onPhoto,onDone,onGallery,onRemove,limit=10}:{u
     </View>
   </View>;
 }
-function Action({label,onPress}:{label:string;onPress:()=>void}){return <Pressable accessibilityRole="button" onPress={onPress} style={s.button}><Text style={{color:'#444a48',fontWeight:'700'}}>{label}</Text></Pressable>;}
 const s=StyleSheet.create({
   root:{flex:1,paddingHorizontal:16,paddingBottom:8,gap:10},
   cameraBox:{flex:1,minHeight:80,overflow:'hidden',borderRadius:18,backgroundColor:'#1f2422',justifyContent:'center'},
   message:{padding:20,gap:12,backgroundColor:'#f7f7f6'},
   paused:{color:'white',textAlign:'center'},
-  flash:{position:'absolute',top:12,right:12,width:44,height:44,borderRadius:22,alignItems:'center',justifyContent:'center',backgroundColor:'rgba(0,0,0,.45)'},
+  flash:{position:'absolute',top:12,right:12,height:36,paddingHorizontal:12,borderRadius:18,flexDirection:'row',gap:4,alignItems:'center',justifyContent:'center',backgroundColor:'rgba(0,0,0,.45)'},
+  flashText:{color:'white',fontWeight:'800',fontSize:12},
   flashOn:{backgroundColor:'#ffd54a'},
   hint:{position:'absolute',left:12,bottom:12,backgroundColor:'rgba(0,0,0,.45)',paddingVertical:5,paddingHorizontal:10,borderRadius:12},
   hintText:{color:'white',fontSize:12,fontWeight:'700'},
@@ -58,7 +59,8 @@ const s=StyleSheet.create({
   thumb:{width:48,height:58,borderRadius:8},
   thumbNumber:{position:'absolute',right:3,bottom:3,color:'white',backgroundColor:'#343a38',fontSize:10,paddingHorizontal:4,borderRadius:6,overflow:'hidden'},
   controls:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',paddingHorizontal:6},
-  side:{width:54,height:54,borderRadius:14,alignItems:'center',justifyContent:'center',backgroundColor:'#eceeed'},
+  side:{width:58,height:54,borderRadius:14,alignItems:'center',justifyContent:'center',gap:1,backgroundColor:'#eceeed'},
+  sideText:{fontSize:10,fontWeight:'800',color:'#3a403e'},
   shutter:{width:72,height:72,borderRadius:36,borderWidth:3,borderColor:accent,alignItems:'center',justifyContent:'center',backgroundColor:'white'},
   shutterInner:{width:58,height:58,borderRadius:29,backgroundColor:accent},
   done:{minWidth:54,height:54,borderRadius:14,paddingHorizontal:12,flexDirection:'row',alignItems:'center',gap:6,backgroundColor:accent},

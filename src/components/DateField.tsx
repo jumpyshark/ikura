@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { localDate, parseLocalDate, shiftDays } from '../services/expenseHelpers';
 import { color, radius } from '../ui/theme';
+import { Button } from '../ui/kit';
 
 const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
 const danger = color.danger;
@@ -60,9 +61,9 @@ export function DateField({ value, onChange, guessed = false, notes = [] }: { va
       <Pressable style={s.backdrop} onPress={() => setOpen(false)} />
       <View style={s.sheet}>
         <View style={s.sheetBar}>
-          <Pressable onPress={() => setOpen(false)} hitSlop={10}><Text style={s.sheetCancel}>キャンセル</Text></Pressable>
+          <Button size="sm" icon="close" label="キャンセル" onPress={() => setOpen(false)} />
           <Text style={s.sheetTitle}>日付を選択</Text>
-          <Pressable onPress={() => { onChange(localDate(pending)); setOpen(false); }} hitSlop={10}><Text style={s.sheetDone}>完了</Text></Pressable>
+          <Button size="sm" variant="primary" icon="checkmark" label="決定" onPress={() => { onChange(localDate(pending)); setOpen(false); }} />
         </View>
         <DateTimePicker value={pending} mode="date" display="inline" locale="ja-JP" themeVariant="light" accentColor={color.ikura} onChange={(_, date) => { if (date) setPending(date); }} />
       </View>

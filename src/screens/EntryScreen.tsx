@@ -2,18 +2,19 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { DateField } from '../components/DateField';
-import { withSuggestedCategories } from '../services/categorySuggest';
+import { withSuggestedCategories, withSuggestedPayment } from '../services/categorySuggest';
 import { commonPaymentMethods, GUESSED_DATE_WARNING, isSavable, tagsOf, toggleTag, warningsFor } from '../services/expenseHelpers';
 import { transactionLabels, type TransactionKind } from '../services/payments';
 import type { Expense, ExpenseDraft } from '../types/expense';
-import { Chip, Field, Flag, PrimaryButton, Surface, TextButton } from '../ui/kit';
+import { Button, ButtonRow, Chip, Field, Flag, Surface } from '../ui/kit';
 import { color, font, radius, space, text, yen } from '../ui/theme';
 
 const sourceHint = { history: '前回と同じカテゴリ', catalog: '店名から自動選択', keyword: '店名から自動選択' } as const;
+const paymentHint = { receipt: 'レシートから', history: '前回と同じ', default: 'いつもの支払方法' } as const;
 
-export function EntryScreen({ draft, setDraft, imageUri, saving, editing, batchPosition, kind, categories, history, developerMode, chooseImage, submit, cancel, remove }: {
+export function EntryScreen({ draft, setDraft, imageUri, saving, editing, batchPosition, kind, categories, history, defaultPayment, developerMode, chooseImage, submit, cancel, remove }: {
   draft: ExpenseDraft; setDraft: (d: ExpenseDraft) => void; imageUri?: string; saving: boolean; editing: boolean;
-  batchPosition?: { index: number; total: number }; kind: TransactionKind; categories: string[]; history: Expense[]; developerMode: boolean;
+  batchPosition?: { index: number; total: number }; kind: TransactionKind; categories: string[]; history: Expense[]; defaultPayment?: string; developerMode: boolean;
   chooseImage: (camera: boolean) => void; submit: () => void; cancel: () => void; remove?: () => void;
 }) {
   const set = (key: keyof ExpenseDraft, value: string) => setDraft({ ...draft, [key]: value });
@@ -35,17 +36,17 @@ export function EntryScreen({ draft, setDraft, imageUri, saving, editing, batchP
     <View style={s.heading}>
       <Text style={text.title}>{title}</Text>
       {batchPosition && <Text style={text.small}>{batchPosition.index}／{batchPosition.total}件目</Text>}
-      {!editing && !imageUri && !batchPosition && Platform.OS !== 'web' && <View style={s.scanRow}>
-        <Pressable accessibilityRole="button" accessibilityLabel="写真を撮る" onPress={() => chooseImage(true)} style={s.scanButton}><Ionicons name="camera-outline" size={18} color={color.ink} /></Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="画像を選択" onPress={() => chooseImage(false)} style={s.scanButton}><Ionicons name="images-outline" size={18} color={color.ink} /></Pressable>
-      </View>}
+      {!editing && !imageUri && !batchPosition && Platform.OS !== 'web' && <ButtonRow style={{ marginLeft: 'auto' }}>
+        <Button size="sm" icon="camera-outline" label="撮影" accessibilityLabel="写真を撮る" onPress={() => chooseImage(true)} />
+        <Button size="sm" icon="images-outline" label="画像" accessibilityLabel="画像を選択" onPress={() => chooseImage(false)} />
+      </ButtonRow>}
     </View>
 
     {imageUri && <Surface style={s.imageCard}>
       <Image source={{ uri: imageUri }} style={s.thumb} resizeMode="cover" />
       <View style={{ flex: 1, gap: 4 }}>
         <Text style={text.small}>読み取った画像</Text>
-        {!editing && <Pressable accessibilityRole="button" onPress={() => chooseImage(true)} style={s.adjust}><Ionicons name="crop" size={14} color={color.inkSoft} /><Text style={s.adjustText}>画像を調整・撮り直す</Text></Pressable>}
+        {!editing && <View style={{ alignSelf: 'flex-start' }}><Button size="sm" icon="crop" label="画像を調整・撮り直す" onPress={() => chooseImage(true)} /></View>}
       </View>
     </Surface>}
 
@@ -67,7 +68,7 @@ export function EntryScreen({ draft, setDraft, imageUri, saving, editing, batchP
 
       <View style={{ height: space.md }} />
       <Field label="店舗名" value={draft.storeName} required={showRequired} notes={warningsFor(draft, 'storeName')} placeholder="例：セブン-イレブン"
-        onChange={(v) => setDraft(withSuggestedCategories({ ...draft, storeName: v }, history, categories))} />
+        onChange={(v) => setDraft(withSuggestedPayment(withSuggestedCategories({ ...draft, storeName: v }, history, categories), history, defaultPayment))} />
 
       <DateField value={draft.date} guessed={Boolean(draft.dateGuessed)} notes={warningsFor(draft, 'date')}
         onChange={(v) => setDraft({ ...draft, date: v, dateGuessed: false, warnings: (draft.warnings ?? []).filter((w) => w !== GUESSED_DATE_WARNING && !/取引日を確認|日付を確認/.test(w)) })} />
@@ -83,14 +84,15 @@ export function EntryScreen({ draft, setDraft, imageUri, saving, editing, batchP
       <Pressable accessibilityRole="button" style={s.more} onPress={() => setShowMore(!showMore)}>
         <Ionicons name="wallet-outline" size={17} color={color.inkSoft} />
         <Text style={s.moreText} numberOfLines={1}>{draft.paymentMethod && draft.paymentMethod !== '未設定' ? draft.paymentMethod : '支払方法'}{draft.note ? `、${draft.note}` : '・メモ'}</Text>
+        {draft.paymentSource && draft.paymentMethod !== '未設定' ? <Text style={s.autoHint}>{paymentHint[draft.paymentSource]}</Text> : null}
         <Ionicons name={showMore ? 'chevron-up' : 'chevron-down'} size={16} color={color.muted} />
       </Pressable>
       {showMore && <View style={{ paddingTop: space.md }}>
         <Text style={[text.label, { marginBottom: 6 }]}>支払方法</Text>
         <View style={[s.wrap, { marginBottom: space.md }]}>
-          {payments.map((p) => <Chip small key={p} label={p} active={draft.paymentMethod === p} onPress={() => set('paymentMethod', draft.paymentMethod === p ? '未設定' : p)} />)}
+          {payments.map((p) => <Chip small key={p} label={p} active={draft.paymentMethod === p} onPress={() => setDraft({ ...draft, paymentMethod: draft.paymentMethod === p ? '未設定' : p, paymentTouched: true, paymentSource: undefined })} />)}
         </View>
-        <Field label="その他の支払方法" value={payments.includes(draft.paymentMethod) || draft.paymentMethod === '未設定' ? '' : draft.paymentMethod} onChange={(v) => set('paymentMethod', v || '未設定')} />
+        <Field label="その他の支払方法" value={payments.includes(draft.paymentMethod) || draft.paymentMethod === '未設定' ? '' : draft.paymentMethod} onChange={(v) => setDraft({ ...draft, paymentMethod: v || '未設定', paymentTouched: true, paymentSource: undefined })} />
         <Field label="メモ" value={draft.note} onChange={(v) => set('note', v)} />
         <Text style={[text.label, { marginBottom: 6 }]}>画像の種類</Text>
         <View style={s.wrap}>
@@ -99,10 +101,11 @@ export function EntryScreen({ draft, setDraft, imageUri, saving, editing, batchP
         </View>
       </View>}
 
-      <View style={{ height: space.lg }} />
-      <PrimaryButton label={batchPosition ? '一覧に反映' : editing ? '変更を保存' : '保存'} icon="checkmark" disabled={saving} onPress={save} />
-      <TextButton label={batchPosition ? '変更せずに一覧へ戻る' : editing ? 'キャンセル' : '入力をやめる'} onPress={cancel} />
-      {editing && remove && <TextButton danger label="この支出を削除" onPress={remove} />}
+      <ButtonRow style={{ marginTop: space.lg }}>
+        {editing && remove && <Button variant="danger" icon="trash-outline" label="削除" accessibilityLabel="この支出を削除" onPress={remove} />}
+        <Button icon={batchPosition ? 'arrow-back' : 'close'} label={batchPosition ? '戻る' : 'やめる'} accessibilityLabel={batchPosition ? '変更せずに一覧へ戻る' : editing ? '編集をやめる' : '入力をやめる'} onPress={cancel} />
+        <Button grow variant="primary" icon="checkmark" label={batchPosition ? '一覧に反映' : editing ? '変更を保存' : '保存'} disabled={saving} onPress={save} />
+      </ButtonRow>
     </Surface>
 
     {developerMode && <Surface style={{ padding: space.md }}>
@@ -118,12 +121,8 @@ export function EntryScreen({ draft, setDraft, imageUri, saving, editing, batchP
 
 const s = StyleSheet.create({
   heading: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: 2 },
-  scanRow: { flexDirection: 'row', gap: 8, marginLeft: 'auto' },
-  scanButton: { width: 38, height: 38, borderRadius: 19, backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: color.line, alignItems: 'center', justifyContent: 'center' },
   imageCard: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.sm },
   thumb: { width: 56, height: 72, borderRadius: radius.sm, backgroundColor: color.sunken },
-  adjust: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', backgroundColor: color.sunken, borderRadius: radius.pill, paddingVertical: 6, paddingHorizontal: 10 },
-  adjustText: { fontSize: 12, fontWeight: '700', color: color.inkSoft },
   form: { padding: space.lg },
   banner: { flexDirection: 'row', gap: 6, alignItems: 'center', backgroundColor: color.ikuraSoft, borderRadius: radius.sm, padding: 10, marginBottom: space.md },
   bannerText: { flex: 1, fontSize: 12, fontWeight: '700', color: color.ikuraDeep, lineHeight: 17 },
@@ -138,6 +137,7 @@ const s = StyleSheet.create({
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   more: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: space.lg, paddingVertical: 12, paddingHorizontal: 12, borderRadius: radius.md, backgroundColor: color.sunken },
   moreText: { flex: 1, fontSize: 14, fontWeight: '600', color: color.inkSoft },
+  autoHint: { fontSize: 11, fontWeight: '700', color: color.ok },
   dump: { maxHeight: 160, backgroundColor: color.sunken, borderRadius: 8, padding: 8 },
   dumpText: { fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace', fontSize: 11, color: color.ink, lineHeight: 16 },
 });

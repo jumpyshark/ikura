@@ -40,3 +40,33 @@ export function withSuggestedCategories<T extends ExpenseDraft>(draft: T, histor
   if (!suggestion || (onlyLearned && suggestion.source !== 'history')) return draft;
   return { ...draft, categories: suggestion.tags, category: suggestion.tags[0]!, categorySource: suggestion.source };
 }
+
+export type PaymentSource = 'receipt' | 'history' | 'default';
+const unset = (m?: string) => !m || m === '未設定';
+
+/**
+ * Payment method rules, in order:
+ * 1. what the receipt or payment screen says (already in the draft from OCR),
+ * 2. what you used the last time you saved this store (any branch),
+ * 3. your default payment method from 設定.
+ */
+export function suggestPaymentMethod(draft: Pick<ExpenseDraft, 'storeName' | 'paymentMethod' | 'rawText'>, history: Expense[], defaultMethod?: string): { method: string; source: PaymentSource } | undefined {
+  if (!unset(draft.paymentMethod) && draft.rawText) return { method: draft.paymentMethod, source: 'receipt' };
+  if (draft.storeName.trim()) {
+    const key = storeKey(draft.storeName);
+    const previous = [...history]
+      .filter((e) => e.storeName && !unset(e.paymentMethod) && storeKey(e.storeName) === key)
+      .sort((a, b) => (b.createdAt ?? Number(b.id)) - (a.createdAt ?? Number(a.id)))[0];
+    if (previous) return { method: previous.paymentMethod, source: 'history' };
+  }
+  if (!unset(defaultMethod)) return { method: defaultMethod!, source: 'default' };
+  return undefined;
+}
+
+/** Applies the payment rules unless the user chose a method by hand. A method read from the receipt is kept. */
+export function withSuggestedPayment<T extends ExpenseDraft>(draft: T, history: Expense[], defaultMethod?: string): T {
+  if (draft.paymentTouched) return draft;
+  const suggestion = suggestPaymentMethod(draft, history, defaultMethod);
+  if (!suggestion) return draft.paymentSource ? { ...draft, paymentMethod: '未設定', paymentSource: undefined } : draft;
+  return { ...draft, paymentMethod: suggestion.method, paymentSource: suggestion.source };
+}

@@ -173,6 +173,26 @@ function isValidDate(year: number, month: number, day: number): boolean {
   return check.getFullYear() === year && check.getMonth() === month - 1 && check.getDate() === day;
 }
 
+/**
+ * Payment method printed on a paper receipt. Cashless wording wins over cash wording, because
+ * many registers print "お預り" for card and e-money payments too.
+ */
+export function detectReceiptPayment(text: string): string | undefined {
+  const t = normalize(text);
+  const brands: Array<[RegExp, string]> = [
+    [/PayPay/i, 'PayPay'], [/楽天ペイ|Rakuten\s*Pay/i, '楽天ペイ'], [/d\s*払い/i, 'd払い'], [/au\s*PAY/i, 'au PAY'],
+    [/メルペイ|merpay/i, 'メルペイ'], [/LINE\s*Pay/i, 'LINE Pay'], [/交通系|Suica|PASMO|ICOCA|Kitaca|TOICA|manaca|SUGOCA|nimoca/i, '交通系IC'],
+    [/QUICPay/i, 'QUICPay'], [/(?<![A-Za-z])iD(?![A-Za-z])/, 'iD'], [/nanaco/i, 'nanaco'], [/WAON/i, 'WAON'], [/楽天\s*Edy|(?<![A-Za-z])Edy/i, '楽天Edy'],
+    [/デビット|Debit/i, 'デビット'],
+    [/クレジット|ｸﾚｼﾞｯﾄ|カード(?:払い|決済|支払)|ご利用カード|VISA|Master\s*Card|JCB|AMEX|American\s*Express|Diners|会員番号.*\*{4}/i, 'クレジット'],
+    [/電子マネー/, '電子マネー'],
+  ];
+  const brand = brands.find(([re]) => re.test(t));
+  if (brand) return brand[1];
+  if (/現金|お預り|お預かり|預り金|お釣り|釣銭/.test(t)) return '現金';
+  return undefined;
+}
+
 /** Detects purchase date from text including Western calendar, Wareki (Reiwa, Heisei), and 2-digit years */
 export function detectDate(text: string): { value: string; count: number } {
   const norm = normalize(text);
@@ -364,7 +384,7 @@ export function parseReceiptText(rawLines: string[], merchantRules: MerchantRule
     date: date.value,
     amount: total.value,
     category: merchant.category,
-    paymentMethod: /PayPay/i.test(text) ? 'PayPay' : '未設定',
+    paymentMethod: detectReceiptPayment(text) ?? '未設定',
     note: '',
     sourceType,
     confidence: averageConfidence,

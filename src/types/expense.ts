@@ -20,8 +20,12 @@ export type ExpenseDraft = {
   categoryTouched?: boolean;
   /** Form-only: where the suggested categories came from (shown as a hint). */
   categorySource?: 'history' | 'catalog' | 'keyword';
+  /** Form-only: the user picked the payment method by hand. */
+  paymentTouched?: boolean;
+  /** Form-only: which rule chose the payment method (shown as a hint). */
+  paymentSource?: 'receipt' | 'history' | 'default';
 };
 
 export type Expense = ExpenseDraft & { id: string; imageUri?: string; createdAt?: number };
 
-export type AppSettings = { monthlyBudget: number; categories: string[]; aiFallbackEnabled: boolean; developerMode?: boolean };
+export type AppSettings = { monthlyBudget: number; categories: string[]; developerMode?: boolean; defaultPaymentMethod?: string };
