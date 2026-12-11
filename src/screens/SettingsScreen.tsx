@@ -58,17 +58,26 @@ export function SettingsScreen({ settings, update, version }: { settings: AppSet
       </View>
     </Surface>
 
+    <SectionHeader title="表示" />
+    <Surface>
+      <ToggleRow icon="text-outline" title="ボタンに文字を表示" help="オフのときは、撮影・保存・やめる などをアイコンだけで表示します。" value={Boolean(settings.showButtonLabels)} onChange={(v) => update({ ...settings, showButtonLabels: v })} />
+    </Surface>
+
     <SectionHeader title="開発者向け" />
     <Surface>
-      <View style={s.row}>
-        <View style={s.addIcon}><Ionicons name="code-slash-outline" size={16} color={color.inkSoft} /></View>
-        <View style={{ flex: 1, gap: 2 }}><Text style={s.rowText}>OCRデバッグ情報を表示</Text><Text style={text.small}>入力画面に、読み取った文字と信頼度を表示します。</Text></View>
-        <Switch value={Boolean(settings.developerMode)} onValueChange={(v) => update({ ...settings, developerMode: v })} trackColor={{ false: '#DAD8D4', true: color.ikura }} thumbColor="#FFFFFF" />
-      </View>
+      <ToggleRow icon="code-slash-outline" title="OCRデバッグ情報を表示" help="入力画面に、読み取った文字と信頼度を表示します。" value={Boolean(settings.developerMode)} onChange={(v) => update({ ...settings, developerMode: v })} />
     </Surface>
 
     <View style={s.about}><Text style={s.brand}>ikura</Text><Text style={text.small}>バージョン {version}</Text></View>
   </>;
+}
+
+function ToggleRow({ icon, title, help, value, onChange }: { icon: 'text-outline' | 'code-slash-outline'; title: string; help: string; value: boolean; onChange: (v: boolean) => void }) {
+  return <View style={s.row}>
+    <View style={s.addIcon}><Ionicons name={icon} size={16} color={color.inkSoft} /></View>
+    <View style={{ flex: 1, gap: 2 }}><Text style={s.rowText}>{title}</Text><Text style={text.small}>{help}</Text></View>
+    <Switch accessibilityLabel={title} value={value} onValueChange={onChange} trackColor={{ false: '#DAD8D4', true: color.ikura }} thumbColor="#FFFFFF" />
+  </View>;
 }
 
 function Rule({ n, text: body }: { n: number; text: string }) {

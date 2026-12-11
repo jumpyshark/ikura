@@ -140,11 +140,11 @@ export function CaptureFlow({visible,onClose,onDiscard,onComplete,onDirty,entry,
   return <Modal visible={visible} presentationStyle="fullScreen" animationType="slide" onShow={showGallery} onRequestClose={()=>working?cancelWork():onClose()}><SafeAreaProvider style={{flex:1}}><SafeAreaView style={s.safe} edges={['top','bottom','left','right']}>
     <View style={s.header}><Text style={s.title}>{stage==='capture'?'撮影':stage==='review'?`画像の調整 ${index+1}/${photos.length}`:'読み取り中'}</Text><Button size="sm" icon="close" label="閉じる" disabled={working} onPress={onClose}/></View>
     <Text style={s.steps}>{stage==='capture'?'撮影するか、左下から画像を選択':stage==='review'?'調整したら「読み取り直す」を押してください':'店名・日付・金額を抽出しています'}</Text>
-    {stage==='capture'?<>{working?<View style={s.center}><ActivityIndicator/></View>:visible?<BatchCamera key={retakeId??'batch'} uris={retakeId?[]:photos.map(p=>p.originalUri)} limit={retakeId?1:LIMIT} onPhoto={addPhoto} onDone={retakeId?()=>undefined:read} onRemove={i=>setPhotos(old=>old.filter((_,at)=>at!==i))} onGallery={pick}/>:null}</>:stage==='processing'?<View style={s.center}><ActivityIndicator size="large"/><Text>{progress}</Text><Text style={s.help}>画像を1枚ずつ処理しています。</Text><Button icon="stop-circle-outline" label="読み取りを中止" accessibilityLabel="読み取りを中止して画像確認に戻る" onPress={cancelWork}/></View>:editingCrop&&photo?<View style={s.page}>
+    {stage==='capture'?<>{working?<View style={s.center}><ActivityIndicator/></View>:visible?<BatchCamera key={retakeId??'batch'} uris={retakeId?[]:photos.map(p=>p.originalUri)} limit={retakeId?1:LIMIT} onPhoto={addPhoto} onDone={retakeId?()=>undefined:read} onRemove={i=>setPhotos(old=>old.filter((_,at)=>at!==i))} onGallery={pick}/>:null}</>:stage==='processing'?<View style={s.center}><ActivityIndicator size="large"/><Text>{progress}</Text><Text style={s.help}>画像を1枚ずつ処理しています。</Text><Button icon="stop-circle-outline" label="読み取りを中止" keepLabel accessibilityLabel="読み取りを中止して画像確認に戻る" onPress={cancelWork}/></View>:editingCrop&&photo?<View style={s.page}>
       <CropEditor photo={photo} onChange={crop=>update({...photo,crop,approved:false,previewUri:undefined})}/>
       <ButtonRow>
-        <Button icon="expand-outline" label="全体に戻す" disabled={working} onPress={()=>render({...photo,crop:fullCrop()})}/>
-        <Button grow variant="primary" icon="checkmark" label="この範囲を適用" disabled={working} onPress={()=>render(photo)}/>
+        <Button icon="expand-outline" label="全体に戻す" keepLabel disabled={working} onPress={()=>render({...photo,crop:fullCrop()})}/>
+        <Button grow variant="primary" icon="checkmark" label="この範囲を適用" keepLabel disabled={working} onPress={()=>render(photo)}/>
       </ButtonRow>
       {working&&<ActivityIndicator/>}
     </View>:<ScrollView contentContainerStyle={s.page}>
@@ -154,16 +154,16 @@ export function CaptureFlow({visible,onClose,onDiscard,onComplete,onDirty,entry,
         {photo.warnings.map(w=><Text key={w} style={s.warning}>{w}</Text>)}
         {photo.baseUri && photo.width && photo.height ? editingCrop ? <CropEditor key={photo.id+photo.rotation} photo={photo} onChange={crop=>update({...photo,crop,approved:false,previewUri:undefined})}/> : <Image source={{uri:original?photo.baseUri:photo.previewUri??photo.baseUri}} style={s.preview} resizeMode="contain"/> : <Image source={{uri:photo.originalUri}} style={s.preview} resizeMode="contain"/>}
         {working&&<ActivityIndicator/>}
-        {!photo.baseUri && !working && <Button icon="refresh" label="画像の準備を再試行" onPress={prepareCurrent}/>}
-        <Button variant="primary" icon="scan-outline" label="読み取り直す" disabled={working||editingCrop||!photo.previewUri} onPress={read}/>
+        {!photo.baseUri && !working && <Button icon="refresh" label="画像の準備を再試行" keepLabel onPress={prepareCurrent}/>}
+        <Button variant="primary" icon="scan-outline" label="読み取り直す" keepLabel disabled={working||editingCrop||!photo.previewUri} onPress={read}/>
         {photo.baseUri && <>
           <Pressable accessibilityRole="button" style={s.adjustToggle} onPress={()=>setShowAdjustments(!showAdjustments)}><View><Text style={s.adjustTitle}>画像を調整</Text><Text style={s.adjustSummary}>切り取り・回転・フィルター</Text></View><Text style={s.adjustArrow}>{showAdjustments?'▲':'▼'}</Text></Pressable>
           {showAdjustments && <View style={s.adjustPanel}>
             <View style={s.wrapRow}>
-              <Button size="sm" icon="crop" label="切り取り" accessibilityLabel="切り取り範囲を調整" disabled={working} onPress={()=>setEditingCrop(true)}/>
-              <Button size="sm" icon="refresh" label="回転" accessibilityLabel="右に90度回転" disabled={working} onPress={rotate}/>
-              <Button size="sm" icon="contrast-outline" label={original?'補正後':'元画像'} accessibilityLabel={original?'補正後を表示':'元画像と比較'} disabled={working||editingCrop} onPress={()=>setOriginal(!original)}/>
-              <Button size="sm" icon="expand-outline" label="全体" accessibilityLabel="切り取りをリセット" disabled={working} onPress={()=>render({...photo,crop:fullCrop()})}/>
+              <Button size="sm" icon="crop" label="切り取り" keepLabel accessibilityLabel="切り取り範囲を調整" disabled={working} onPress={()=>setEditingCrop(true)}/>
+              <Button size="sm" icon="refresh" label="回転" keepLabel accessibilityLabel="右に90度回転" disabled={working} onPress={rotate}/>
+              <Button size="sm" icon="contrast-outline" label={original?'補正後':'元画像'} keepLabel accessibilityLabel={original?'補正後を表示':'元画像と比較'} disabled={working||editingCrop} onPress={()=>setOriginal(!original)}/>
+              <Button size="sm" icon="expand-outline" label="全体" keepLabel accessibilityLabel="切り取りをリセット" disabled={working} onPress={()=>render({...photo,crop:fullCrop()})}/>
               <Button size="sm" variant="danger" icon="trash-outline" label="削除" accessibilityLabel="この画像を削除" disabled={working} onPress={()=>{setPhotos(old=>old.filter(p=>p.id!==photo.id));setIndex(Math.max(0,index-1));if(photos.length===1)setStage('capture');}}/>
             </View>
             <Text style={s.adjustLabel}>画像の種類</Text><View style={s.wrapRow}>{([['receipt','紙レシート'],['screenshot','決済画面']] as [ReviewPhoto['source'],string][]).map(([source,label])=><Chip small key={source} label={label} active={photo.source===source} onPress={()=>{ if(!working&&!editingCrop) changeSource(source); }}/>)}</View>
@@ -171,11 +171,11 @@ export function CaptureFlow({visible,onClose,onDiscard,onComplete,onDirty,entry,
           </View>}
         </>}
         <ButtonRow>
-          <Button grow icon="camera-reverse-outline" label="撮り直す" disabled={working} onPress={()=>{setRetakeId(photo.id);setStage('capture');setEditingCrop(false);}}/>
-          <Button grow icon="add" label="追加で撮影" disabled={working} onPress={()=>setStage('capture')}/>
+          <Button grow icon="camera-reverse-outline" label="撮り直す" keepLabel disabled={working} onPress={()=>{setRetakeId(photo.id);setStage('capture');setEditingCrop(false);}}/>
+          <Button grow icon="add" label="追加で撮影" keepLabel disabled={working} onPress={()=>setStage('capture')}/>
         </ButtonRow>
       </>:null}
-      <Button variant="danger" icon="trash-outline" label="撮影をすべて破棄" disabled={working} onPress={discard}/>
+      <Button variant="danger" icon="trash-outline" label="撮影をすべて破棄" keepLabel disabled={working} onPress={discard}/>
     </ScrollView>}
   </SafeAreaView></SafeAreaProvider></Modal>;
 }

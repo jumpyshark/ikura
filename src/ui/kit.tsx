@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type View
 import type { Expense } from '../types/expense';
 import { tagsOf } from '../services/expenseHelpers';
 import { categoryStyle, color, font, radius, shortDate, space, text, yen } from './theme';
+import { useUiPrefs } from './prefs';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -92,18 +93,23 @@ export function Flag({ text: label }: { text: string }) {
 export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'quiet';
 
 /**
- * The one button used everywhere: always an icon and a short label, same height and radius.
+ * The one button used everywhere: an icon, plus its label when 設定 > ボタンに文字を表示 is on.
+ * Buttons whose text carries information (counts, amounts, less obvious tools) pass `keepLabel`.
+ * The label is always the accessibility label, so screen readers announce it either way.
  * primary = the main action (ikura orange), secondary = neutral, danger = delete/discard, quiet = low-emphasis.
  * Put related actions side by side in a <ButtonRow>; give the main one `grow`.
  */
-export function Button({ label, icon, onPress, variant = 'secondary', size = 'md', disabled = false, grow = false, accessibilityLabel }: {
-  label: string; icon: IconName; onPress: () => void; variant?: ButtonVariant; size?: 'sm' | 'md'; disabled?: boolean; grow?: boolean; accessibilityLabel?: string;
+export function Button({ label, icon, onPress, variant = 'secondary', size = 'md', disabled = false, grow = false, keepLabel = false, accessibilityLabel }: {
+  label: string; icon: IconName; onPress: () => void; variant?: ButtonVariant; size?: 'sm' | 'md'; disabled?: boolean; grow?: boolean; keepLabel?: boolean; accessibilityLabel?: string;
 }) {
   const v = buttonVariants[variant];
+  const { showButtonLabels } = useUiPrefs();
+  const showLabel = keepLabel || showButtonLabels;
   return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
-    style={({ pressed }) => [k.button, size === 'sm' && k.buttonSm, { backgroundColor: pressed ? v.pressed : v.bg }, grow && { flexGrow: 1 }, disabled && { opacity: 0.4 }]}>
-    <Ionicons name={icon} size={size === 'sm' ? 15 : 18} color={v.fg} />
-    <Text style={[k.buttonText, size === 'sm' && k.buttonTextSm, { color: v.fg }]} numberOfLines={1}>{label}</Text>
+    hitSlop={showLabel ? undefined : 4}
+    style={({ pressed }) => [k.button, size === 'sm' && k.buttonSm, !showLabel && (size === 'sm' ? k.iconOnlySm : k.iconOnly), { backgroundColor: pressed ? v.pressed : v.bg }, grow && { flexGrow: 1 }, disabled && { opacity: 0.4 }]}>
+    <Ionicons name={icon} size={showLabel ? (size === 'sm' ? 15 : 18) : (size === 'sm' ? 17 : 21)} color={v.fg} />
+    {showLabel && <Text style={[k.buttonText, size === 'sm' && k.buttonTextSm, { color: v.fg }]} numberOfLines={1}>{label}</Text>}
   </Pressable>;
 }
 const buttonVariants: Record<ButtonVariant, { bg: string; pressed: string; fg: string }> = {
@@ -154,6 +160,8 @@ export const k = StyleSheet.create({
   flagText: { color: color.danger, fontSize: 12, fontWeight: '800' },
   button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 44, paddingHorizontal: 13, borderRadius: radius.md, flexShrink: 1, minWidth: 0 },
   buttonSm: { height: 34, paddingHorizontal: 11, gap: 4, borderRadius: radius.sm },
+  iconOnly: { width: 44, paddingHorizontal: 0 },
+  iconOnlySm: { width: 34, paddingHorizontal: 0 },
   buttonText: { fontSize: 14, fontWeight: '800' },
   buttonTextSm: { fontSize: 12.5 },
   buttonRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },

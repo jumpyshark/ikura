@@ -46,7 +46,7 @@ export function EntryScreen({ draft, setDraft, imageUri, saving, editing, batchP
       <Image source={{ uri: imageUri }} style={s.thumb} resizeMode="cover" />
       <View style={{ flex: 1, gap: 4 }}>
         <Text style={text.small}>読み取った画像</Text>
-        {!editing && <View style={{ alignSelf: 'flex-start' }}><Button size="sm" icon="crop" label="画像を調整・撮り直す" onPress={() => chooseImage(true)} /></View>}
+        {!editing && <View style={{ alignSelf: 'flex-start' }}><Button size="sm" icon="crop" label="画像を調整・撮り直す" keepLabel onPress={() => chooseImage(true)} /></View>}
       </View>
     </Surface>}
 
