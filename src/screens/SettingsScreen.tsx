@@ -26,17 +26,10 @@ export function SettingsScreen({ settings, update, version }: { settings: AppSet
 
     <SectionHeader title="支払方法" />
     <Surface style={{ padding: space.md, gap: space.sm }}>
-      <Text style={text.label}>いつもの支払方法</Text>
+      <Text style={text.small}>読み取りで支払方法が分からないときに使います。</Text>
       <View style={s.wrap}>
         <Chip small label="なし" active={!defaultPayment} onPress={() => update({ ...settings, defaultPaymentMethod: undefined })} />
         {commonPaymentMethods.map((m) => <Chip small key={m} label={m} active={defaultPayment === m} onPress={() => update({ ...settings, defaultPaymentMethod: m })} />)}
-      </View>
-      <View style={s.rules}>
-        <Text style={s.ruleTitle}>支払方法は次の順に自動で選ばれます</Text>
-        <Rule n={1} text="レシート・決済画面に書かれた支払方法（お預り・お釣りがあれば現金）" />
-        <Rule n={2} text="同じお店で前回使った支払方法" />
-        <Rule n={3} text={`いつもの支払方法${defaultPayment ? `（${defaultPayment}）` : '（未設定）'}`} />
-        <Text style={text.small}>自分で選んだ支払方法は上書きしません。</Text>
       </View>
     </Surface>
 
@@ -80,21 +73,12 @@ function ToggleRow({ icon, title, help, value, onChange }: { icon: 'text-outline
   </View>;
 }
 
-function Rule({ n, text: body }: { n: number; text: string }) {
-  return <View style={s.rule}><Text style={s.ruleNo}>{n}</Text><Text style={s.ruleText}>{body}</Text></View>;
-}
-
 const s = StyleSheet.create({
   budget: { flexDirection: 'row', alignItems: 'center', paddingLeft: space.lg, paddingRight: 8, height: 54 },
   yen: { fontFamily: font.number, fontSize: 20, color: color.muted, marginRight: 6 },
   budgetInput: { flex: 1, minWidth: 0, fontFamily: font.number, fontSize: 22, color: color.ink, height: '100%' },
   help: { ...text.small, marginTop: 6, paddingHorizontal: 4 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  rules: { backgroundColor: color.sunken, borderRadius: 12, padding: space.md, gap: 6, marginTop: 4 },
-  ruleTitle: { fontSize: 12, fontWeight: '800', color: color.inkSoft },
-  rule: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
-  ruleNo: { fontFamily: font.number, fontSize: 12, color: color.ikura, width: 12 },
-  ruleText: { flex: 1, fontSize: 12, color: color.inkSoft, lineHeight: 17 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 9, paddingHorizontal: space.md, minHeight: 52 },
   rowText: { flex: 1, fontSize: 15, fontWeight: '600', color: color.ink },
   addIcon: { width: 30, height: 30, borderRadius: 15, backgroundColor: color.sunken, alignItems: 'center', justifyContent: 'center' },
