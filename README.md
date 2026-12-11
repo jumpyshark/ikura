@@ -1,6 +1,6 @@
 # ikura
 
-React Native + Expoで開発する、OCR中心の支出管理アプリです。紙のレシートと決済アプリのスクリーンショットを読み取り、保存前に必ず利用者が確認・修正します。AIは通常のOCRとルール解析で判別できない場合だけ補助的に利用します。
+React Native + Expoで開発する、OCR中心の支出管理アプリです。紙のレシートと決済アプリのスクリーンショットを読み取り、保存前に必ず利用者が確認・修正します。
 
 ## Codespacesで開始
 
@@ -24,7 +24,6 @@ React Native + Expoで開発する、OCR中心の支出管理アプリです。�
 - 手入力、編集、削除、検索、カテゴリ絞り込み
 - 月別履歴、月間予算、残額、カテゴリ別グラフ
 - カテゴリ追加・削除と端末内保存
-- 低信頼度時だけ利用できる任意AIフォールバック
 
 ## Webと実機
 
@@ -42,10 +41,6 @@ npx eas-cli build --profile development --platform android
 npm run build:apk
 # または: npx eas-cli build --profile preview --platform android
 ```
-
-## AIフォールバック
-
-AIは初期状態で無効です。APIキーをアプリへ埋め込まず、認証付きサーバーを用意して`.env`の`EXPO_PUBLIC_AI_FALLBACK_URL`へURLだけを設定します。信頼度75%未満のOCR結果だけが対象になり、AI利用後も確認画面を必ず通ります。
 
 ## GitHub Actionsとリリース
 
@@ -74,4 +69,3 @@ IPAは未署名です。そのままApp Store経由でインストールする�
 1. 実レシートのテストデータ追加と抽出ルール改善
 2. CSVエクスポート
 3. SQLiteへの保存層移行
-4. AIフォールバック用サーバー実装

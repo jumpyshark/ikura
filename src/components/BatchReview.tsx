@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ExpenseDraft } from '../types/expense';
 import { transactionLabels, type TransactionKind } from '../services/payments';
 import { isSavable, tagsOf } from '../services/expenseHelpers';
-import { CategoryIcon, Divider, PrimaryButton, Surface, TextButton } from '../ui/kit';
+import { Button, ButtonRow, CategoryIcon, Divider, Surface } from '../ui/kit';
 import { color, font, shortDate, space, text, yen } from '../ui/theme';
 
 export type BatchRow = { key: string; draft: ExpenseDraft; kind: TransactionKind; imageUri: string; selected: boolean };
@@ -21,7 +21,7 @@ export function BatchReview({ rows, duplicateKeys, saving, onToggle, onToggleAll
   return <View style={{ gap: space.md }}>
     <View style={s.heading}>
       <View><Text style={text.title}>読み取り結果</Text><Text style={text.small}>{rows.length}件、タップで編集</Text></View>
-      <Pressable accessibilityRole="button" onPress={() => onToggleAll(!allSelected)} hitSlop={8}><Text style={s.link}>{allSelected ? 'すべて解除' : 'すべて選択'}</Text></Pressable>
+      <Button size="sm" variant="quiet" icon={allSelected ? 'remove-circle-outline' : 'checkmark-done'} label={allSelected ? 'すべて解除' : 'すべて選択'} onPress={() => onToggleAll(!allSelected)} />
     </View>
     <Surface>
       {rows.map((row, i) => {
@@ -50,14 +50,15 @@ export function BatchReview({ rows, duplicateKeys, saving, onToggle, onToggleAll
         </View>;
       })}
     </Surface>
-    <PrimaryButton disabled={!selected.length || saving} onPress={onSave} icon="checkmark" label={selected.length ? `${selected.length}件を保存（${yen(total)}）` : '保存する項目を選んでください'} />
-    <TextButton label="読み取り結果を破棄" onPress={onDiscard} />
+    <ButtonRow>
+      <Button variant="danger" icon="trash-outline" label="破棄" accessibilityLabel="読み取り結果を破棄" onPress={onDiscard} />
+      <Button grow variant="primary" icon="checkmark" disabled={!selected.length || saving} onPress={onSave} label={selected.length ? `${selected.length}件を保存（${yen(total)}）` : '保存する項目を選択'} />
+    </ButtonRow>
   </View>;
 }
 
 const s = StyleSheet.create({
   heading: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
-  link: { color: color.ikura, fontWeight: '800' },
   row: { flexDirection: 'row', alignItems: 'center', paddingLeft: space.md },
   check: { paddingVertical: 4 },
   body: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 11, paddingHorizontal: space.md },

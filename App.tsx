@@ -7,7 +7,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { CaptureFlow, type ReviewedCandidate } from './src/components/CaptureFlow';
 import { BatchReview, selectedByDefault, type BatchRow } from './src/components/BatchReview';
 import { Toast, type ToastMessage } from './src/components/Toast';
-import { withSuggestedCategories } from './src/services/categorySuggest';
+import { withSuggestedCategories, withSuggestedPayment } from './src/services/categorySuggest';
 import { findDuplicates } from './src/services/duplicates';
 import { categoryTotals, isSavable, localDate, tagsOf } from './src/services/expenseHelpers';
 import { transactionLabels, type PaymentCandidate } from './src/services/payments';
@@ -90,8 +90,8 @@ export default function App() {
     else accept();
   };
   const withTags=(d:ExpenseDraft):ExpenseDraft=>({...d,categories:tagsOf(d),category:tagsOf(d)[0]!});
-  const clean=(d:ExpenseDraft):ExpenseDraft=>({...withTags(d),dateGuessed:undefined,categoryTouched:undefined,categorySource:undefined});
-  const learned=(d:ExpenseDraft)=>withSuggestedCategories(withTags(d),expenses,settings.categories,true);
+  const clean=(d:ExpenseDraft):ExpenseDraft=>({...withTags(d),dateGuessed:undefined,categoryTouched:undefined,categorySource:undefined,paymentTouched:undefined,paymentSource:undefined});
+  const learned=(d:ExpenseDraft)=>withSuggestedPayment(withSuggestedCategories(withTags(d),expenses,settings.categories,true),expenses,settings.defaultPaymentMethod);
   const afterSave=async(message:string)=>{ await refreshExpenses(); resetForm(); setQuery(''); setCategoryFilter('すべて'); setHistoryAll(true); setTab('home'); notify(message); };
   const submit = async (confirmed = false) => {
     if (busy.current || !ready) return;
@@ -146,7 +146,7 @@ export default function App() {
   const editBatchRow = (key: string) => { const row = batch.find((r) => r.key === key); if (!row) return; setDraft(row.draft); setImageUri(row.imageUri); setCandidateKind(row.kind); setBatchEditKey(key); setTab('add'); };
   const backToBatch = () => { setBatchEditKey(undefined); setDraft(blank()); setImageUri(undefined); setTab('batch'); };
   const edit = (item: Expense) => {
-    const open=()=>{resetForm();setDraft({...withTags(item),categoryTouched:true});setImageUri(item.imageUri);setEditingId(item.id);setTab('add');};
+    const open=()=>{resetForm();setDraft({...withTags(item),categoryTouched:true,paymentTouched:true});setImageUri(item.imageUri);setEditingId(item.id);setTab('add');};
     if(captureDirty || batch.length || draft.storeName || draft.amount) Alert.alert('現在の未保存の作業を破棄しますか？','この支出の編集画面を開きます。',[{text:'戻る',style:'cancel'},{text:'破棄して編集',style:'destructive',onPress:open}]); else open();
   };
   const confirmRemove = (item: Expense) => Alert.alert(`${item.storeName}（${yen(Number(item.amount))}）を削除しますか？`, '削除後すぐなら元に戻せます。', [{ text: '戻る', style: 'cancel' }, { text: '削除', style: 'destructive', onPress: () => { if (editingId === item.id) { resetForm(); setTab('history'); } void remove(item); } }]);
@@ -162,7 +162,7 @@ export default function App() {
   useEffect(() => { scroller.current?.scrollTo({ y: 0, animated: false }); }, [tab, batchEditKey]);
   if (!ready || !fontsLoaded) return <SafeAreaProvider><SafeAreaView style={[s.safe, s.center]}><ActivityIndicator color={color.ikura} /></SafeAreaView></SafeAreaProvider>;
   const showMonth = tab === 'home' || tab === 'stats';
-  const openManual = () => { if (busy.current) return; resetForm(); setTab('add'); };
+  const openManual = () => { if (busy.current) return; resetForm(); setDraft(withSuggestedPayment(blank(), expenses, settings.defaultPaymentMethod)); setTab('add'); };
   return <SafeAreaProvider><SafeAreaView style={s.safe} edges={['top','left','right']}><StatusBar style="dark" />
     <View style={s.header}>
       <View style={s.brand}><View style={s.roe}><View style={s.roeShine} /></View><Text style={s.wordmark}>ikura</Text></View>
@@ -171,19 +171,19 @@ export default function App() {
     <ScrollView ref={scroller} contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
       {tab !== 'batch' && tab !== 'add' && batch.length > 0 && <Pressable accessibilityRole="button" style={s.resume} onPress={backToBatch}><Ionicons name="documents-outline" size={18} color={color.ikuraDeep}/><Text style={s.resumeText}>未保存の読み取り結果 {batch.length}件</Text><Ionicons name="chevron-forward" size={16} color={color.ikuraDeep}/></Pressable>}
       {tab === 'home' && <HomeScreen monthNumber={Number(month.slice(5))} total={total} budget={settings.monthlyBudget} count={monthly.length} categories={categories} multiTag={hasMultiTag} recent={recent} edit={edit} remove={confirmRemove} />}
-      {tab === 'add' && <EntryScreen draft={draft} setDraft={setDraft} imageUri={imageUri} saving={saving} editing={Boolean(editingId)} batchPosition={batchEditKey ? { index: batch.findIndex((r) => r.key === batchEditKey) + 1, total: batch.length } : undefined} kind={candidateKind} categories={settings.categories} history={expenses} developerMode={Boolean(settings.developerMode)} chooseImage={chooseImage} submit={()=>void submit()} cancel={batchEditKey ? backToBatch : editingId ? () => { resetForm(); setTab('history'); } : cancelCapture} remove={editingId ? () => { const item = expenses.find((e) => e.id === editingId); if (item) confirmRemove(item); } : undefined} />}
+      {tab === 'add' && <EntryScreen draft={draft} setDraft={setDraft} imageUri={imageUri} saving={saving} editing={Boolean(editingId)} batchPosition={batchEditKey ? { index: batch.findIndex((r) => r.key === batchEditKey) + 1, total: batch.length } : undefined} kind={candidateKind} categories={settings.categories} history={expenses} defaultPayment={settings.defaultPaymentMethod} developerMode={Boolean(settings.developerMode)} chooseImage={chooseImage} submit={()=>void submit()} cancel={batchEditKey ? backToBatch : editingId ? () => { resetForm(); setTab('history'); } : cancelCapture} remove={editingId ? () => { const item = expenses.find((e) => e.id === editingId); if (item) confirmRemove(item); } : undefined} />}
       {tab === 'batch' && <BatchReview rows={batch} duplicateKeys={duplicateKeys} saving={saving} onToggle={(key) => setBatch((rows) => rows.map((r) => r.key === key ? { ...r, selected: !r.selected } : r))} onToggleAll={(selected) => setBatch((rows) => rows.map((r) => ({ ...r, selected })))} onEdit={editBatchRow} onSave={() => saveBatch()} onDiscard={cancelCapture} />}
       {tab === 'history' && <HistoryScreen all={historyAll} setAll={setHistoryAll} monthText={monthLabel(month)} prevMonth={() => setMonth(shiftMonth(month, -1))} nextMonth={() => setMonth(shiftMonth(month, 1))} query={query} setQuery={setQuery} filter={categoryFilter} setFilter={setCategoryFilter} categories={settings.categories} items={filtered} edit={edit} remove={confirmRemove} />}
       {tab === 'stats' && <StatsScreen month={month} monthly={monthly} total={total} budget={settings.monthlyBudget} categories={categories} multiTag={hasMultiTag} />}
       {tab === 'settings' && <SettingsScreen settings={settings} update={updateSettings} version={appConfig.expo.version} />}
     </ScrollView>
-    {(tab === 'home' || tab === 'history') && <View style={s.fabs} pointerEvents="box-none">
-      <View style={[s.fab, s.fabPill]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="手入力で追加" hitSlop={4} style={s.fabSmall} onPress={openManual}><Ionicons name="create-outline" size={22} color={color.ink} /></Pressable>
-        <View style={s.fabDivider} />
-        <Pressable accessibilityRole="button" accessibilityLabel="写真を選択" hitSlop={4} style={s.fabSmall} onPress={openGallery}><Ionicons name="images-outline" size={22} color={color.ink} /></Pressable>
+    {(tab === 'home' || tab === 'history') && <View style={s.dock} pointerEvents="box-none">
+      <View style={s.pill}>
+        <Pressable accessibilityRole="button" accessibilityLabel="手入力で追加" style={({ pressed }) => [s.pillItem, pressed && s.pillPressed]} onPress={openManual}><Ionicons name="create-outline" size={19} color={color.ink} /><Text style={s.pillText}>手入力</Text></Pressable>
+        <View style={s.pillDivider} />
+        <Pressable accessibilityRole="button" accessibilityLabel="写真を選択" style={({ pressed }) => [s.pillItem, pressed && s.pillPressed]} onPress={openGallery}><Ionicons name="images-outline" size={19} color={color.ink} /><Text style={s.pillText}>画像</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="カメラで撮影" style={({ pressed }) => [s.pillCamera, pressed && { backgroundColor: color.ikuraDeep }]} onPress={openCamera}><Ionicons name="camera" size={20} color="white" /><Text style={[s.pillText, { color: 'white' }]}>撮影</Text></Pressable>
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel="カメラで撮影" style={[s.fab, s.fabMain]} onPress={openCamera}><Ionicons name="camera" size={26} color="white" /></Pressable>
     </View>}
     <Toast toast={toast} onHide={() => setToast(undefined)} />
     <SafeAreaView style={s.navSafe} edges={['bottom']}><View style={s.nav}>
@@ -192,7 +192,7 @@ export default function App() {
         <Text style={[s.navText, on && s.navTextOn]}>{label}</Text>
       </Pressable>; })}
     </View></SafeAreaView>
-    <CaptureFlow key={captureSession} visible={captureVisible} entry={captureEntry} focusUri={imageUri} onClose={()=>setCaptureVisible(false)} onDiscard={resetForm} onComplete={acceptImages} aiEnabled={settings.aiFallbackEnabled} onDirty={setCaptureDirty}/>
+    <CaptureFlow key={captureSession} visible={captureVisible} entry={captureEntry} focusUri={imageUri} onClose={()=>setCaptureVisible(false)} onDiscard={resetForm} onComplete={acceptImages} onDirty={setCaptureDirty}/>
   </SafeAreaView></SafeAreaProvider>;
 }
 
@@ -207,12 +207,13 @@ const s = StyleSheet.create({
   page: { width: '100%', maxWidth: 680, alignSelf: 'center', paddingHorizontal: space.lg, paddingBottom: 150 },
   resume: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: color.ikuraSoft, padding: 12, borderRadius: 14, marginBottom: space.md },
   resumeText: { flex: 1, color: color.ikuraDeep, fontWeight: '800' },
-  fabs: { position: 'absolute', right: space.lg, bottom: 84, flexDirection: 'row', alignItems: 'center', gap: 10, zIndex: 50 },
-  fab: { alignItems: 'center', justifyContent: 'center', shadowColor: '#3A1A10', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.16, shadowRadius: 10, elevation: 5 },
-  fabPill: { flexDirection: 'row', height: 50, borderRadius: 25, backgroundColor: color.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: color.line, paddingHorizontal: 4 },
-  fabSmall: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center' },
-  fabDivider: { width: StyleSheet.hairlineWidth, height: 24, backgroundColor: color.line },
-  fabMain: { width: 60, height: 60, borderRadius: 30, backgroundColor: color.ikura },
+  dock: { position: 'absolute', left: 0, right: 0, bottom: 80, alignItems: 'center', zIndex: 50 },
+  pill: { flexDirection: 'row', alignItems: 'center', backgroundColor: color.surface, borderRadius: 30, padding: 5, borderWidth: StyleSheet.hairlineWidth, borderColor: color.line, shadowColor: '#3A1A10', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.16, shadowRadius: 14, elevation: 6 },
+  pillItem: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 46, paddingHorizontal: 14, borderRadius: 23 },
+  pillPressed: { backgroundColor: color.sunken },
+  pillDivider: { width: StyleSheet.hairlineWidth, height: 22, backgroundColor: color.line },
+  pillCamera: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 46, paddingHorizontal: 18, borderRadius: 23, backgroundColor: color.ikura, marginLeft: 4 },
+  pillText: { fontSize: 13, fontWeight: '800', color: color.ink },
   navSafe: { backgroundColor: color.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
   nav: { flexDirection: 'row' },
   navItem: { flex: 1, alignItems: 'center', paddingTop: 8, paddingBottom: 6, gap: 2 },

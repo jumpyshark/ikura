@@ -6,13 +6,13 @@ import { cleanupReview, newPhoto, preparePhoto, renderPhoto, type Filter, type R
 import { fitImage, fullCrop, moveCorner, type Crop } from '../services/imageGeometry';
 import { extractExpense } from '../services/ocr';
 import type { PaymentCandidate } from '../services/payments';
-import { applyAiFallback } from '../services/aiFallback';
 import { BatchCamera } from './BatchCamera';
 import { fillMissingDate, guessImageSource } from '../services/expenseHelpers';
+import { Button, ButtonRow, Chip } from '../ui/kit';
 
 export type ReviewedCandidate = PaymentCandidate & { imageUri:string };
 const LIMIT=10;
-export function CaptureFlow({visible,onClose,onDiscard,onComplete,aiEnabled,onDirty,entry,focusUri}:{visible:boolean;onClose:()=>void;onDiscard:()=>void;onComplete:(rows:ReviewedCandidate[],signature:string)=>void;aiEnabled:boolean;onDirty:(dirty:boolean)=>void;entry:'camera'|'gallery'|'review';focusUri?:string}) {
+export function CaptureFlow({visible,onClose,onDiscard,onComplete,onDirty,entry,focusUri}:{visible:boolean;onClose:()=>void;onDiscard:()=>void;onComplete:(rows:ReviewedCandidate[],signature:string)=>void;onDirty:(dirty:boolean)=>void;entry:'camera'|'gallery'|'review';focusUri?:string}) {
   const [photos,setPhotos]=useState<ReviewPhoto[]>([]);
   const [stage,setStage]=useState<'capture'|'review'|'processing'>('capture');
   const [index,setIndex]=useState(0);
@@ -117,10 +117,6 @@ export function CaptureFlow({visible,onClose,onDiscard,onComplete,aiEnabled,onDi
       if(!rows) {
         try {
           rows=(await extractExpense(uri)).map(row=>({...row,imageUri:uri}));
-          if(aiEnabled) for(const row of rows) {
-            if(!active(token))return;
-            if(row.kind==='expense') {try {row.draft=await applyAiFallback(row.draft);} catch {row.draft.warnings=[...(row.draft.warnings??[]),'AI補助を利用できませんでした。読み取り結果を確認してください。'];}}
-          }
         }
         catch {
           if(!active(token))return;
@@ -142,12 +138,14 @@ export function CaptureFlow({visible,onClose,onDiscard,onComplete,aiEnabled,onDi
     if(active(token)) {update(rendered);setEditingCrop(false);}
   });
   return <Modal visible={visible} presentationStyle="fullScreen" animationType="slide" onShow={showGallery} onRequestClose={()=>working?cancelWork():onClose()}><SafeAreaProvider style={{flex:1}}><SafeAreaView style={s.safe} edges={['top','bottom','left','right']}>
-    <View style={s.header}><Text style={s.title}>{stage==='capture'?'撮影':stage==='review'?`画像の調整 ${index+1}/${photos.length}`:'読み取り中'}</Text><IconButton symbol="×" label="閉じる" disabled={working} onPress={onClose}/></View>
+    <View style={s.header}><Text style={s.title}>{stage==='capture'?'撮影':stage==='review'?`画像の調整 ${index+1}/${photos.length}`:'読み取り中'}</Text><Button size="sm" icon="close" label="閉じる" disabled={working} onPress={onClose}/></View>
     <Text style={s.steps}>{stage==='capture'?'撮影するか、左下から画像を選択':stage==='review'?'調整したら「読み取り直す」を押してください':'店名・日付・金額を抽出しています'}</Text>
-    {stage==='capture'?<>{working?<View style={s.center}><ActivityIndicator/></View>:visible?<BatchCamera key={retakeId??'batch'} uris={retakeId?[]:photos.map(p=>p.originalUri)} limit={retakeId?1:LIMIT} onPhoto={addPhoto} onDone={retakeId?()=>undefined:read} onRemove={i=>setPhotos(old=>old.filter((_,at)=>at!==i))} onGallery={pick}/>:null}</>:stage==='processing'?<View style={s.center}><ActivityIndicator size="large"/><Text>{progress}</Text><Text style={s.help}>画像を1枚ずつ処理しています。</Text><Button label="読み取りを中止して画像確認に戻る" onPress={cancelWork}/></View>:editingCrop&&photo?<View style={s.page}>
+    {stage==='capture'?<>{working?<View style={s.center}><ActivityIndicator/></View>:visible?<BatchCamera key={retakeId??'batch'} uris={retakeId?[]:photos.map(p=>p.originalUri)} limit={retakeId?1:LIMIT} onPhoto={addPhoto} onDone={retakeId?()=>undefined:read} onRemove={i=>setPhotos(old=>old.filter((_,at)=>at!==i))} onGallery={pick}/>:null}</>:stage==='processing'?<View style={s.center}><ActivityIndicator size="large"/><Text>{progress}</Text><Text style={s.help}>画像を1枚ずつ処理しています。</Text><Button icon="stop-circle-outline" label="読み取りを中止" accessibilityLabel="読み取りを中止して画像確認に戻る" onPress={cancelWork}/></View>:editingCrop&&photo?<View style={s.page}>
       <CropEditor photo={photo} onChange={crop=>update({...photo,crop,approved:false,previewUri:undefined})}/>
-      <Button primary label="この範囲を適用" disabled={working} onPress={()=>render(photo)}/>
-      <Button label="全体に戻す" disabled={working} onPress={()=>render({...photo,crop:fullCrop()})}/>
+      <ButtonRow>
+        <Button icon="expand-outline" label="全体に戻す" disabled={working} onPress={()=>render({...photo,crop:fullCrop()})}/>
+        <Button grow variant="primary" icon="checkmark" label="この範囲を適用" disabled={working} onPress={()=>render(photo)}/>
+      </ButtonRow>
       {working&&<ActivityIndicator/>}
     </View>:<ScrollView contentContainerStyle={s.page}>
       {photo?<>
@@ -156,20 +154,28 @@ export function CaptureFlow({visible,onClose,onDiscard,onComplete,aiEnabled,onDi
         {photo.warnings.map(w=><Text key={w} style={s.warning}>{w}</Text>)}
         {photo.baseUri && photo.width && photo.height ? editingCrop ? <CropEditor key={photo.id+photo.rotation} photo={photo} onChange={crop=>update({...photo,crop,approved:false,previewUri:undefined})}/> : <Image source={{uri:original?photo.baseUri:photo.previewUri??photo.baseUri}} style={s.preview} resizeMode="contain"/> : <Image source={{uri:photo.originalUri}} style={s.preview} resizeMode="contain"/>}
         {working&&<ActivityIndicator/>}
-        {!photo.baseUri && !working && <Button label="画像の準備を再試行" onPress={prepareCurrent}/>}
-        <Button primary label="読み取り直す" disabled={working||editingCrop||!photo.previewUri} onPress={read}/>
+        {!photo.baseUri && !working && <Button icon="refresh" label="画像の準備を再試行" onPress={prepareCurrent}/>}
+        <Button variant="primary" icon="scan-outline" label="読み取り直す" disabled={working||editingCrop||!photo.previewUri} onPress={read}/>
         {photo.baseUri && <>
           <Pressable accessibilityRole="button" style={s.adjustToggle} onPress={()=>setShowAdjustments(!showAdjustments)}><View><Text style={s.adjustTitle}>画像を調整</Text><Text style={s.adjustSummary}>切り取り・回転・フィルター</Text></View><Text style={s.adjustArrow}>{showAdjustments?'▲':'▼'}</Text></Pressable>
           {showAdjustments && <View style={s.adjustPanel}>
-            <View style={s.iconRow}><IconButton symbol="◐" label={original?'補正後を表示':'元画像と比較'} disabled={working||editingCrop} onPress={()=>setOriginal(!original)}/><IconButton symbol="↻" label="右に90度回転" disabled={working} onPress={rotate}/><IconButton symbol="⌗" label="切り取り範囲を調整" disabled={working} onPress={()=>setEditingCrop(true)}/><IconButton symbol="⌫" label="この画像を削除" disabled={working} destructive onPress={()=>{setPhotos(old=>old.filter(p=>p.id!==photo.id));setIndex(Math.max(0,index-1));if(photos.length===1)setStage('capture');}}/></View>
-            <Button label="切り取りをリセット" disabled={working} onPress={()=>render({...photo,crop:fullCrop()})}/>
-            <Text style={s.adjustLabel}>画像の種類</Text><View style={s.row}>{([['receipt','紙レシート'],['screenshot','決済画面']] as [ReviewPhoto['source'],string][]).map(([source,label])=><Button key={source} label={(photo.source===source?'✓ ':'')+label} disabled={working||editingCrop} onPress={()=>changeSource(source)}/>)}</View>
-            <Text style={s.adjustLabel}>フィルター</Text><View style={s.row}>{([['original','元の色'],['enhanced','くっきり'],['mono','白黒']] as [Filter,string][]).map(([filter,label])=><Button key={filter} label={(photo.filter===filter?'✓ ':'')+label} disabled={working||editingCrop} onPress={()=>render({...photo,filter})}/>)}</View>
+            <View style={s.wrapRow}>
+              <Button size="sm" icon="crop" label="切り取り" accessibilityLabel="切り取り範囲を調整" disabled={working} onPress={()=>setEditingCrop(true)}/>
+              <Button size="sm" icon="refresh" label="回転" accessibilityLabel="右に90度回転" disabled={working} onPress={rotate}/>
+              <Button size="sm" icon="contrast-outline" label={original?'補正後':'元画像'} accessibilityLabel={original?'補正後を表示':'元画像と比較'} disabled={working||editingCrop} onPress={()=>setOriginal(!original)}/>
+              <Button size="sm" icon="expand-outline" label="全体" accessibilityLabel="切り取りをリセット" disabled={working} onPress={()=>render({...photo,crop:fullCrop()})}/>
+              <Button size="sm" variant="danger" icon="trash-outline" label="削除" accessibilityLabel="この画像を削除" disabled={working} onPress={()=>{setPhotos(old=>old.filter(p=>p.id!==photo.id));setIndex(Math.max(0,index-1));if(photos.length===1)setStage('capture');}}/>
+            </View>
+            <Text style={s.adjustLabel}>画像の種類</Text><View style={s.wrapRow}>{([['receipt','紙レシート'],['screenshot','決済画面']] as [ReviewPhoto['source'],string][]).map(([source,label])=><Chip small key={source} label={label} active={photo.source===source} onPress={()=>{ if(!working&&!editingCrop) changeSource(source); }}/>)}</View>
+            <Text style={s.adjustLabel}>フィルター</Text><View style={s.wrapRow}>{([['original','元の色'],['enhanced','くっきり'],['mono','白黒']] as [Filter,string][]).map(([filter,label])=><Chip small key={filter} label={label} active={photo.filter===filter} onPress={()=>{ if(!working&&!editingCrop) render({...photo,filter}); }}/>)}</View>
           </View>}
         </>}
-        <View style={s.row}><Button label="↻ 撮り直す" disabled={working} onPress={()=>{setRetakeId(photo.id);setStage('capture');setEditingCrop(false);}}/><Button label="＋ 追加で撮影" disabled={working} onPress={()=>setStage('capture')}/></View>
+        <ButtonRow>
+          <Button grow icon="camera-reverse-outline" label="撮り直す" disabled={working} onPress={()=>{setRetakeId(photo.id);setStage('capture');setEditingCrop(false);}}/>
+          <Button grow icon="add" label="追加で撮影" disabled={working} onPress={()=>setStage('capture')}/>
+        </ButtonRow>
       </>:null}
-      <View style={s.discardRow}><IconButton symbol="⌫" label="撮影をすべて破棄" disabled={working} destructive onPress={discard}/></View>
+      <Button variant="danger" icon="trash-outline" label="撮影をすべて破棄" disabled={working} onPress={discard}/>
     </ScrollView>}
   </SafeAreaView></SafeAreaProvider></Modal>;
 }
@@ -191,8 +197,4 @@ function Corner({x,y,width,height,label,move}:{x:number;y:number;width:number;he
   const pan=useRef(PanResponder.create({onStartShouldSetPanResponder:()=>true,onMoveShouldSetPanResponder:()=>true,onPanResponderGrant:()=>{start.current={x:latest.current.x,y:latest.current.y};},onPanResponderMove:(_,g)=>latest.current.move(start.current.x+g.dx/latest.current.width,start.current.y+g.dy/latest.current.height)})).current;
   return <View accessibilityLabel={`${label}の切り取り位置`} {...pan.panHandlers} style={{position:'absolute',left:x*width-20,top:y*height-20,width:40,height:40,alignItems:'center',justifyContent:'center'}}><View style={{width:20,height:20,borderRadius:10,backgroundColor:'#F2541B',borderWidth:2,borderColor:'white'}}/></View>;
 }
-function Button({label,onPress,disabled=false,primary=false}:{label:string;onPress:()=>void;disabled?:boolean;primary?:boolean}) {
-  return <Pressable accessibilityRole="button" accessibilityState={{disabled}} disabled={disabled} onPress={onPress} style={[s.button,primary&&s.primary,disabled&&{opacity:.4}]}><Text style={[s.buttonText,primary&&{color:'white'}]}>{label}</Text></Pressable>;
-}
-function IconButton({symbol,label,onPress,disabled=false,destructive=false}:{symbol:string;label:string;onPress:()=>void;disabled?:boolean;destructive?:boolean}) { return <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} style={[s.iconButton,destructive&&s.iconDestructive,disabled&&{opacity:.35}]}><Text style={[s.iconSymbol,destructive&&{color:'#b24c3d'}]}>{symbol}</Text></Pressable>; }
-const s=StyleSheet.create({safe:{flex:1,backgroundColor:'#f7f7f6'},header:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:18,paddingTop:4},title:{fontSize:18,fontWeight:'800',color:'#292f2d',marginVertical:10},steps:{color:'#777d7b',fontSize:12,paddingHorizontal:18,paddingBottom:10},page:{padding:18,gap:10},help:{fontSize:14,color:'#626866',lineHeight:22},button:{padding:12,borderRadius:12,backgroundColor:'#eceeed',marginVertical:3,flexGrow:1},buttonText:{textAlign:'center',color:'#404745',fontWeight:'700'},primary:{backgroundColor:'#F2541B',paddingVertical:15},thumbs:{flexDirection:'row',flexWrap:'wrap',gap:14},thumb:{width:90,height:115,borderRadius:8},preview:{width:'100%',height:380,backgroundColor:'#e7e8e7',borderRadius:16},row:{flexDirection:'row',gap:8},warning:{color:'#9a572e',paddingVertical:5},center:{flex:1,alignItems:'center',justifyContent:'center',gap:20},autoBanner:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',backgroundColor:'#eeeeec',paddingVertical:9,paddingHorizontal:12,borderRadius:10},autoTitle:{color:'#464c4a',fontWeight:'900'},autoHelp:{color:'#777d7b',fontSize:11},adjustToggle:{padding:12,borderRadius:12,backgroundColor:'white',borderWidth:1,borderColor:'#dedfdd',flexDirection:'row',alignItems:'center',justifyContent:'space-between'},adjustTitle:{color:'#343a38',fontWeight:'800'},adjustSummary:{color:'#777d7b',fontSize:12,marginTop:2},adjustArrow:{color:'#606664',fontWeight:'900'},adjustPanel:{gap:7,padding:10,borderWidth:1,borderColor:'#dedfdd',borderRadius:12},adjustLabel:{fontSize:13,fontWeight:'800',color:'#626866',marginTop:4},reviewThumbs:{gap:9,paddingVertical:2},reviewThumbWrap:{borderWidth:2,borderColor:'transparent',borderRadius:10,padding:2},reviewThumbActive:{borderColor:'#F2541B'},reviewThumb:{width:54,height:68,borderRadius:6,backgroundColor:'#e7e8e7'},reviewThumbNumber:{position:'absolute',right:4,bottom:4,color:'white',backgroundColor:'#343a38',fontSize:10,paddingHorizontal:4,borderRadius:6},iconRow:{flexDirection:'row',justifyContent:'space-around'},iconButton:{width:44,height:44,borderRadius:22,alignItems:'center',justifyContent:'center',backgroundColor:'#eceeed'},iconDestructive:{backgroundColor:'#f8e9e6'},iconSymbol:{fontSize:22,color:'#424846',fontWeight:'700'},discardRow:{alignItems:'center',paddingTop:4}});
+const s=StyleSheet.create({safe:{flex:1,backgroundColor:'#f7f7f6'},header:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:18,paddingTop:4},title:{fontSize:18,fontWeight:'800',color:'#292f2d',marginVertical:10},steps:{color:'#777d7b',fontSize:12,paddingHorizontal:18,paddingBottom:10},page:{padding:18,gap:10},help:{fontSize:14,color:'#626866',lineHeight:22},button:{padding:12,borderRadius:12,backgroundColor:'#eceeed',marginVertical:3,flexGrow:1},buttonText:{textAlign:'center',color:'#404745',fontWeight:'700'},primary:{backgroundColor:'#F2541B',paddingVertical:15},thumbs:{flexDirection:'row',flexWrap:'wrap',gap:14},thumb:{width:90,height:115,borderRadius:8},preview:{width:'100%',height:380,backgroundColor:'#e7e8e7',borderRadius:16},row:{flexDirection:'row',gap:8},wrapRow:{flexDirection:'row',flexWrap:'wrap',gap:6},warning:{color:'#9a572e',paddingVertical:5},center:{flex:1,alignItems:'center',justifyContent:'center',gap:20},autoBanner:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',backgroundColor:'#eeeeec',paddingVertical:9,paddingHorizontal:12,borderRadius:10},autoTitle:{color:'#464c4a',fontWeight:'900'},autoHelp:{color:'#777d7b',fontSize:11},adjustToggle:{padding:12,borderRadius:12,backgroundColor:'white',borderWidth:1,borderColor:'#dedfdd',flexDirection:'row',alignItems:'center',justifyContent:'space-between'},adjustTitle:{color:'#343a38',fontWeight:'800'},adjustSummary:{color:'#777d7b',fontSize:12,marginTop:2},adjustArrow:{color:'#606664',fontWeight:'900'},adjustPanel:{gap:7,padding:10,borderWidth:1,borderColor:'#dedfdd',borderRadius:12},adjustLabel:{fontSize:13,fontWeight:'800',color:'#626866',marginTop:4},reviewThumbs:{gap:9,paddingVertical:2},reviewThumbWrap:{borderWidth:2,borderColor:'transparent',borderRadius:10,padding:2},reviewThumbActive:{borderColor:'#F2541B'},reviewThumb:{width:54,height:68,borderRadius:6,backgroundColor:'#e7e8e7'},reviewThumbNumber:{position:'absolute',right:4,bottom:4,color:'white',backgroundColor:'#343a38',fontSize:10,paddingHorizontal:4,borderRadius:6},iconRow:{flexDirection:'row',justifyContent:'space-around'},iconButton:{width:44,height:44,borderRadius:22,alignItems:'center',justifyContent:'center',backgroundColor:'#eceeed'},iconDestructive:{backgroundColor:'#f8e9e6'},iconSymbol:{fontSize:22,color:'#424846',fontWeight:'700'},discardRow:{alignItems:'center',paddingTop:4}});

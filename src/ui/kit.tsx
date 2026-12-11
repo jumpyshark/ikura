@@ -89,15 +89,31 @@ export function Flag({ text: label }: { text: string }) {
   return <View style={k.flag}><Ionicons name="alert-circle" size={14} color={color.danger} /><Text style={k.flagText}>{label}</Text></View>;
 }
 
-export function PrimaryButton({ label, onPress, disabled = false, icon }: { label: string; onPress: () => void; disabled?: boolean; icon?: IconName }) {
-  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={({ pressed }) => [k.primary, disabled && { opacity: 0.45 }, pressed && { backgroundColor: color.ikuraDeep }]}>
-    {icon && <Ionicons name={icon} size={18} color="white" />}
-    <Text style={k.primaryText}>{label}</Text>
+export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'quiet';
+
+/**
+ * The one button used everywhere: always an icon and a short label, same height and radius.
+ * primary = the main action (ikura orange), secondary = neutral, danger = delete/discard, quiet = low-emphasis.
+ * Put related actions side by side in a <ButtonRow>; give the main one `grow`.
+ */
+export function Button({ label, icon, onPress, variant = 'secondary', size = 'md', disabled = false, grow = false, accessibilityLabel }: {
+  label: string; icon: IconName; onPress: () => void; variant?: ButtonVariant; size?: 'sm' | 'md'; disabled?: boolean; grow?: boolean; accessibilityLabel?: string;
+}) {
+  const v = buttonVariants[variant];
+  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
+    style={({ pressed }) => [k.button, size === 'sm' && k.buttonSm, { backgroundColor: pressed ? v.pressed : v.bg }, grow && { flexGrow: 1 }, disabled && { opacity: 0.4 }]}>
+    <Ionicons name={icon} size={size === 'sm' ? 15 : 18} color={v.fg} />
+    <Text style={[k.buttonText, size === 'sm' && k.buttonTextSm, { color: v.fg }]} numberOfLines={1}>{label}</Text>
   </Pressable>;
 }
-
-export function TextButton({ label, onPress, danger = false }: { label: string; onPress: () => void; danger?: boolean }) {
-  return <Pressable accessibilityRole="button" onPress={onPress} hitSlop={8} style={{ paddingVertical: 10, alignItems: 'center' }}><Text style={{ color: danger ? color.danger : color.muted, fontWeight: '700' }}>{label}</Text></Pressable>;
+const buttonVariants: Record<ButtonVariant, { bg: string; pressed: string; fg: string }> = {
+  primary: { bg: color.ikura, pressed: color.ikuraDeep, fg: '#FFFFFF' },
+  secondary: { bg: '#ECEBE7', pressed: '#E1DFDA', fg: color.ink },
+  danger: { bg: color.dangerSoft, pressed: '#F8D8D4', fg: color.danger },
+  quiet: { bg: 'transparent', pressed: color.sunken, fg: color.inkSoft },
+};
+export function ButtonRow({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return <View style={[k.buttonRow, style]}>{children}</View>;
 }
 
 export function Empty({ icon, title, hint }: { icon: IconName; title: string; hint?: string }) {
@@ -136,8 +152,11 @@ export const k = StyleSheet.create({
   note: { color: color.danger, fontSize: 12, lineHeight: 17, marginTop: 6 },
   flag: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   flagText: { color: color.danger, fontSize: 12, fontWeight: '800' },
-  primary: { flexDirection: 'row', gap: 8, backgroundColor: color.ikura, paddingVertical: 15, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
-  primaryText: { color: 'white', fontWeight: '900', fontSize: 15 },
+  button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 44, paddingHorizontal: 13, borderRadius: radius.md, flexShrink: 1, minWidth: 0 },
+  buttonSm: { height: 34, paddingHorizontal: 11, gap: 4, borderRadius: radius.sm },
+  buttonText: { fontSize: 14, fontWeight: '800' },
+  buttonTextSm: { fontSize: 12.5 },
+  buttonRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   empty: { alignItems: 'center', gap: 6, paddingVertical: 28, paddingHorizontal: space.xl },
   emptyTitle: { fontSize: 14, fontWeight: '700', color: color.inkSoft },
   track: { height: 6, backgroundColor: color.sunken, borderRadius: 3, overflow: 'hidden' },
