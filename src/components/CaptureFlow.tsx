@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Alert, Dimensions, Image, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { cleanupReview, newPhoto, preparePhoto, renderPhoto, type Filter, type ReviewPhoto } from '../services/imageReview';
@@ -8,6 +8,7 @@ import { extractExpense } from '../services/ocr';
 import type { PaymentCandidate } from '../services/payments';
 import { applyAiFallback } from '../services/aiFallback';
 import { BatchCamera } from './BatchCamera';
+import { fillMissingDate, guessImageSource } from '../services/expenseHelpers';
 
 export type ReviewedCandidate = PaymentCandidate & { imageUri:string };
 const LIMIT=10;
@@ -42,19 +43,23 @@ export function CaptureFlow({visible,onClose,onDiscard,onComplete,aiEnabled,onDi
   const discard=()=>Alert.alert('未保存の内容を破棄しますか？','画像・切り取り設定・未保存の入力内容が消えます。保存済みの支出は削除されません。',[
     {text:'戻る',style:'cancel'}, {text:'破棄する',style:'destructive',onPress:onDiscard}
   ]);
-  const pick=(source:ReviewPhoto['source']='screenshot')=>void work(async token=>{
-    if(photos.length>=LIMIT) {Alert.alert('画像は10枚までです','先に現在の画像を確認してください。');return;}
+  /** Opens the photo library directly; each image's type (receipt photo or screenshot) is guessed, then everything is read. */
+  const pick=()=>void work(async token=>{
+    if(photos.length>=LIMIT) {Alert.alert('画像は10枚までです','先に現在の画像を読み取ってください。');return;}
     const options:ImagePicker.ImagePickerOptions={mediaTypes:['images'],quality:1,allowsEditing:false};
     const picked=await ImagePicker.launchImageLibraryAsync({...options,allowsMultipleSelection:true,selectionLimit:LIMIT-photos.length,orderedSelection:true});
-    if(!active(token)||picked.canceled) return;
-    const added=picked.assets.slice(0,LIMIT-photos.length).map(a=>newPhoto(a.uri,source));
+    if(!active(token)) return;
+    if(picked.canceled) { if(!photos.length && entry==='gallery') onClose(); return; }
+    const screen=Dimensions.get('screen');
+    const added=picked.assets.slice(0,LIMIT-photos.length).map(a=>newPhoto(a.uri,guessImageSource(a,screen)));
     if(!added.length) return;
-    setPhotos(old=>[...old,...added]);
-    setStage('review');
+    const all=[...photos,...added];
+    setPhotos(all);
+    await readPhotos(all,token);
   });
   useEffect(()=>{
     if(!visible)return;
-    setEditingCrop(false);setOriginal(false);setShowAdjustments(false);setRetakeId(undefined);
+    setEditingCrop(false);setOriginal(false);setShowAdjustments(entry==='review');setRetakeId(undefined);
     if(entry==='review' && photos.length) {setStage('review');setIndex(Math.max(0,photos.findIndex(p=>p.previewUri===focusUri)));}
     else {setStage('capture');galleryLaunchPending.current=entry==='gallery';}
   },[visible]);
@@ -63,7 +68,7 @@ export function CaptureFlow({visible,onClose,onDiscard,onComplete,aiEnabled,onDi
     galleryLaunchPending.current=false;
     // Wait until the full-screen modal is presented before opening the native picker.
     // Launching both presentations in the same render can leave iOS/Android unresponsive.
-    pick('screenshot');
+    pick();
   };
   const addPhoto=(uri:string)=>{
     const next=newPhoto(uri,'receipt');
@@ -72,7 +77,6 @@ export function CaptureFlow({visible,onClose,onDiscard,onComplete,aiEnabled,onDi
       setPhotos(old=>old.length<LIMIT?[...old,next]:old);
     }
   };
-  const reviewPhotos=()=>{if(photos.length){setIndex(0);setStage('review');}};
   const prepareCurrent=()=>void work(async token=>{
     if(!photo) return;
     const base=await preparePhoto(photo,track);
@@ -92,14 +96,15 @@ export function CaptureFlow({visible,onClose,onDiscard,onComplete,aiEnabled,onDi
     const rendered=await renderPhoto(next,track);
     if(active(token)) {update(rendered);setEditingCrop(false);}
   });
-  const read=()=>void work(async token=>{
-    if(!photos.length) return;
+  /** Corrects and reads every photo, then hands the results to the form. Used straight after capture. */
+  const readPhotos=async(list:ReviewPhoto[],token:number)=>{
+    if(!list.length) return;
     setStage('processing');
     const all:ReviewedCandidate[]=[];
-    for(let i=0;i<photos.length;i++) {
+    for(let i=0;i<list.length;i++) {
       if(!active(token)) return;
-      let p=photos[i]!;
-      setProgress(`画像を補正・読み取り中：${i+1}／${photos.length}枚`);
+      let p=list[i]!;
+      setProgress(`画像を補正・読み取り中：${i+1}／${list.length}枚`);
       try {
         if(!p.baseUri) {p=await preparePhoto(p,track);if(!active(token))return;update(p);}
         if(!p.previewUri) {p=await renderPhoto(p,track);if(!active(token))return;update(p);}
@@ -119,7 +124,7 @@ export function CaptureFlow({visible,onClose,onDiscard,onComplete,aiEnabled,onDi
         }
         catch {
           if(!active(token))return;
-          rows=[{kind:'unknown',imageUri:uri,draft:{storeName:'',date:'',amount:'',category:'その他',paymentMethod:'未設定',note:'',sourceType:p.source==='screenshot'?'payment_screenshot':'receipt',confidence:0,rawText:'',warnings:['文字を読み取れませんでした。画像を見ながら入力するか、画像を調整してください。']}}];
+          rows=[{kind:'unknown',imageUri:uri,draft:fillMissingDate({storeName:'',date:'',amount:'',category:'その他',paymentMethod:'未設定',note:'',sourceType:p.source==='screenshot'?'payment_screenshot':'receipt',confidence:0,rawText:'',warnings:['文字を読み取れませんでした。画像を見ながら入力するか、画像を調整してください。']})}];
         }
         if(!active(token)) return;
         results.current.set(uri,rows);
@@ -127,11 +132,19 @@ export function CaptureFlow({visible,onClose,onDiscard,onComplete,aiEnabled,onDi
       all.push(...rows);
     }
     if(active(token)) {setStage('review');onComplete(all,all.map(row=>row.imageUri).join('|'));}
+  };
+  const read=()=>void work(token=>readPhotos(photos,token));
+  const changeSource=(source:ReviewPhoto['source'])=>void work(async token=>{
+    if(!photo||photo.source===source) return;
+    const next=await preparePhoto({...photo,source,filter:source==='screenshot'?'original':'mono'},track);
+    if(!active(token)) return;
+    const rendered=await renderPhoto(next,track);
+    if(active(token)) {update(rendered);setEditingCrop(false);}
   });
   return <Modal visible={visible} presentationStyle="fullScreen" animationType="slide" onShow={showGallery} onRequestClose={()=>working?cancelWork():onClose()}><SafeAreaProvider style={{flex:1}}><SafeAreaView style={s.safe} edges={['top','bottom','left','right']}>
-    <View style={s.header}><Text style={s.title}>{stage==='capture'?'撮影':stage==='review'?`確認 ${index+1}/${photos.length}`:'読み取り中'}</Text><IconButton symbol="×" label="閉じる" disabled={working} onPress={onClose}/></View>
-    <Text style={s.steps}>{stage==='capture'?'レシートを枠内に入れて撮影':stage==='review'?'自動補正済み · 必要なときだけ調整':'店名・日付・金額を抽出しています'}</Text>
-    {stage==='capture'?<>{working?<View style={s.center}><ActivityIndicator/></View>:visible?<BatchCamera key={retakeId??'batch'} uris={retakeId?[]:photos.map(p=>p.originalUri)} limit={retakeId?1:LIMIT} onPhoto={addPhoto} onDone={retakeId?()=>undefined:reviewPhotos} onRemove={i=>setPhotos(old=>old.filter((_,at)=>at!==i))} onGallery={()=>Alert.alert('画像の種類','読み込む画像を選んでください。',[{text:'戻る',style:'cancel'},{text:'紙レシート',onPress:()=>pick('receipt')},{text:'決済画面',onPress:()=>pick('screenshot')}])}/>:null}</>:stage==='processing'?<View style={s.center}><ActivityIndicator size="large"/><Text>{progress}</Text><Text style={s.help}>画像を1枚ずつ処理しています。</Text><Button label="読み取りを中止して画像確認に戻る" onPress={cancelWork}/></View>:editingCrop&&photo?<View style={s.page}>
+    <View style={s.header}><Text style={s.title}>{stage==='capture'?'撮影':stage==='review'?`画像の調整 ${index+1}/${photos.length}`:'読み取り中'}</Text><IconButton symbol="×" label="閉じる" disabled={working} onPress={onClose}/></View>
+    <Text style={s.steps}>{stage==='capture'?'撮影するか、左下から画像を選択':stage==='review'?'調整したら「読み取り直す」を押してください':'店名・日付・金額を抽出しています'}</Text>
+    {stage==='capture'?<>{working?<View style={s.center}><ActivityIndicator/></View>:visible?<BatchCamera key={retakeId??'batch'} uris={retakeId?[]:photos.map(p=>p.originalUri)} limit={retakeId?1:LIMIT} onPhoto={addPhoto} onDone={retakeId?()=>undefined:read} onRemove={i=>setPhotos(old=>old.filter((_,at)=>at!==i))} onGallery={pick}/>:null}</>:stage==='processing'?<View style={s.center}><ActivityIndicator size="large"/><Text>{progress}</Text><Text style={s.help}>画像を1枚ずつ処理しています。</Text><Button label="読み取りを中止して画像確認に戻る" onPress={cancelWork}/></View>:editingCrop&&photo?<View style={s.page}>
       <CropEditor photo={photo} onChange={crop=>update({...photo,crop,approved:false,previewUri:undefined})}/>
       <Button primary label="この範囲を適用" disabled={working} onPress={()=>render(photo)}/>
       <Button label="全体に戻す" disabled={working} onPress={()=>render({...photo,crop:fullCrop()})}/>
@@ -144,16 +157,17 @@ export function CaptureFlow({visible,onClose,onDiscard,onComplete,aiEnabled,onDi
         {photo.baseUri && photo.width && photo.height ? editingCrop ? <CropEditor key={photo.id+photo.rotation} photo={photo} onChange={crop=>update({...photo,crop,approved:false,previewUri:undefined})}/> : <Image source={{uri:original?photo.baseUri:photo.previewUri??photo.baseUri}} style={s.preview} resizeMode="contain"/> : <Image source={{uri:photo.originalUri}} style={s.preview} resizeMode="contain"/>}
         {working&&<ActivityIndicator/>}
         {!photo.baseUri && !working && <Button label="画像の準備を再試行" onPress={prepareCurrent}/>}
-        <Button primary label="この画像を使う" disabled={working||editingCrop||!photo.previewUri} onPress={read}/>
+        <Button primary label="読み取り直す" disabled={working||editingCrop||!photo.previewUri} onPress={read}/>
         {photo.baseUri && <>
           <Pressable accessibilityRole="button" style={s.adjustToggle} onPress={()=>setShowAdjustments(!showAdjustments)}><View><Text style={s.adjustTitle}>画像を調整</Text><Text style={s.adjustSummary}>切り取り・回転・フィルター</Text></View><Text style={s.adjustArrow}>{showAdjustments?'▲':'▼'}</Text></Pressable>
           {showAdjustments && <View style={s.adjustPanel}>
             <View style={s.iconRow}><IconButton symbol="◐" label={original?'補正後を表示':'元画像と比較'} disabled={working||editingCrop} onPress={()=>setOriginal(!original)}/><IconButton symbol="↻" label="右に90度回転" disabled={working} onPress={rotate}/><IconButton symbol="⌗" label="切り取り範囲を調整" disabled={working} onPress={()=>setEditingCrop(true)}/><IconButton symbol="⌫" label="この画像を削除" disabled={working} destructive onPress={()=>{setPhotos(old=>old.filter(p=>p.id!==photo.id));setIndex(Math.max(0,index-1));if(photos.length===1)setStage('capture');}}/></View>
             <Button label="切り取りをリセット" disabled={working} onPress={()=>render({...photo,crop:fullCrop()})}/>
+            <Text style={s.adjustLabel}>画像の種類</Text><View style={s.row}>{([['receipt','紙レシート'],['screenshot','決済画面']] as [ReviewPhoto['source'],string][]).map(([source,label])=><Button key={source} label={(photo.source===source?'✓ ':'')+label} disabled={working||editingCrop} onPress={()=>changeSource(source)}/>)}</View>
             <Text style={s.adjustLabel}>フィルター</Text><View style={s.row}>{([['original','元の色'],['enhanced','くっきり'],['mono','白黒']] as [Filter,string][]).map(([filter,label])=><Button key={filter} label={(photo.filter===filter?'✓ ':'')+label} disabled={working||editingCrop} onPress={()=>render({...photo,filter})}/>)}</View>
           </View>}
         </>}
-        <View style={s.row}><Button label="↻ 撮り直す" disabled={working} onPress={()=>{setRetakeId(photo.id);setStage('capture');setEditingCrop(false);}}/><Button label="＋ 追加" disabled={working} onPress={()=>setStage('capture')}/></View>
+        <View style={s.row}><Button label="↻ 撮り直す" disabled={working} onPress={()=>{setRetakeId(photo.id);setStage('capture');setEditingCrop(false);}}/><Button label="＋ 追加で撮影" disabled={working} onPress={()=>setStage('capture')}/></View>
       </>:null}
       <View style={s.discardRow}><IconButton symbol="⌫" label="撮影をすべて破棄" disabled={working} destructive onPress={discard}/></View>
     </ScrollView>}

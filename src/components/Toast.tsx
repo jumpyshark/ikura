@@ -1,0 +1,27 @@
+import { useEffect, useRef } from 'react';
+import { Animated, Pressable, StyleSheet, Text } from 'react-native';
+
+export type ToastMessage = { id: number; text: string; actionLabel?: string; onAction?: () => void };
+
+/** Short confirmation that hides itself; replaces OK-only alerts. Optional action (e.g. 元に戻す). */
+export function Toast({ toast, onHide }: { toast?: ToastMessage; onHide: () => void }) {
+  const opacity = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!toast) return;
+    opacity.setValue(0);
+    Animated.timing(opacity, { toValue: 1, duration: 160, useNativeDriver: true }).start();
+    const timer = setTimeout(() => Animated.timing(opacity, { toValue: 0, duration: 200, useNativeDriver: true }).start(onHide), toast.onAction ? 5000 : 2500);
+    return () => clearTimeout(timer);
+  }, [toast?.id]);
+  if (!toast) return null;
+  return <Animated.View accessibilityLiveRegion="polite" style={[s.toast, { opacity }]}>
+    <Text style={s.text}>{toast.text}</Text>
+    {toast.onAction && <Pressable accessibilityRole="button" hitSlop={10} onPress={() => { toast.onAction?.(); onHide(); }}><Text style={s.action}>{toast.actionLabel ?? '元に戻す'}</Text></Pressable>}
+  </Animated.View>;
+}
+
+const s = StyleSheet.create({
+  toast: { position: 'absolute', left: 16, right: 16, bottom: 92, zIndex: 1000, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, backgroundColor: '#2A3A34', paddingVertical: 13, paddingHorizontal: 16, borderRadius: 14, elevation: 8, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
+  text: { color: 'white', fontWeight: '700', flexShrink: 1 },
+  action: { color: '#F4B19B', fontWeight: '900' },
+});
