@@ -106,12 +106,15 @@ jobs:
             --sequesterRsrc \
             --keepParent \
             Payload \
-            ReceiptLog-unsigned.ipa
+            ikura-unsigned.ipa
 
+      # archive: false uploads the .ipa itself, so the Actions page downloads an .ipa, not a .zip.
+      # With archive: false the artifact is named after the file (ikura-unsigned.ipa).
       - name: Upload unsigned IPA
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: ReceiptLog-unsigned-ios
-          path: ReceiptLog-unsigned.ipa
+          name: ikura-unsigned.ipa
+          path: ikura-unsigned.ipa
+          archive: false
           if-no-files-found: error
           retention-days: 14

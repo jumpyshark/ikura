@@ -27,9 +27,9 @@ jobs:
 
     steps:
       - name: Download Android APK
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
-          name: ReceiptLog-android-apk
+          name: ikura.apk
           path: release-assets
 
       - name: Create or update release
@@ -44,6 +44,9 @@ jobs:
             exit 1
           fi
 
+          APK="$(find release-assets -name '*.apk' -print -quit)"
+          if [ -z "$APK" ]; then echo "APK not found in release-assets"; ls -R release-assets; exit 1; fi
+
           PRERELEASE_FLAG=()
           if [ "$IS_PRERELEASE" = "true" ]; then
             PRERELEASE_FLAG=(--prerelease)
@@ -54,11 +57,11 @@ jobs:
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
               --generate-notes \
-              --title "ReceiptLog $RELEASE_TAG" \
+              --title "ikura $RELEASE_TAG" \
               "${PRERELEASE_FLAG[@]}"
           fi
 
           gh release upload "$RELEASE_TAG" \
-            release-assets/ReceiptLog.apk \
+            "$APK" \
             --repo "$GITHUB_REPOSITORY" \
             --clobber
