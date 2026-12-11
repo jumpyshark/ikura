@@ -70,12 +70,14 @@ jobs:
           fi
           echo "Found APK at: $APK_PATH"
           mkdir -p output
-          cp "$APK_PATH" output/ReceiptLog.apk
+          cp "$APK_PATH" output/ikura.apk
 
+      # archive: false uploads the .apk itself instead of wrapping it in a .zip.
       - name: Upload Android APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: ReceiptLog-android-apk
-          path: output/ReceiptLog.apk
+          name: ikura.apk
+          path: output/ikura.apk
+          archive: false
           if-no-files-found: error
           retention-days: 14
