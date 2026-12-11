@@ -3,7 +3,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-const accent = '#e56b3f';
+const accent = '#F2541B';
 
 export function BatchCamera({uris,onPhoto,onDone,onGallery,onRemove,limit=10}:{uris:string[];onPhoto:(uri:string)=>void;onDone:()=>void;onGallery:()=>void;onRemove:(index:number)=>void;limit?:number}) {
   const camera=useRef<CameraView>(null),locked=useRef(false),mounted=useRef(true);

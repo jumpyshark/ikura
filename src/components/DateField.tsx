@@ -3,9 +3,10 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { localDate, parseLocalDate, shiftDays } from '../services/expenseHelpers';
+import { color, radius } from '../ui/theme';
 
 const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
-const danger = '#C2412D';
+const danger = color.danger;
 
 function label(value: string): string {
   const date = parseLocalDate(value);
@@ -45,7 +46,7 @@ export function DateField({ value, onChange, guessed = false, notes = [] }: { va
       ? <TextInput accessibilityLabel="日付" style={[s.box, attention && s.attention]} value={value} onChangeText={onChange} placeholder="2026-12-11" />
       : <Pressable accessibilityRole="button" accessibilityLabel={`日付 ${label(value)}${guessed ? '、要確認' : ''}`} onPress={openPicker} style={[s.box, s.row, attention && s.attention]}>
         <Text style={s.value}>{label(value)}</Text>
-        <Ionicons name={attention ? 'alert-circle' : 'calendar-outline'} size={20} color={attention ? danger : '#4A5B53'} />
+        <Ionicons name={attention ? 'alert-circle' : 'calendar-outline'} size={20} color={attention ? danger : color.inkSoft} />
       </Pressable>}
     <View style={s.chips}>
       {([['今日', 0], ['昨日', -1], ['一昨日', -2]] as const).map(([text, days]) => {
@@ -63,7 +64,7 @@ export function DateField({ value, onChange, guessed = false, notes = [] }: { va
           <Text style={s.sheetTitle}>日付を選択</Text>
           <Pressable onPress={() => { onChange(localDate(pending)); setOpen(false); }} hitSlop={10}><Text style={s.sheetDone}>完了</Text></Pressable>
         </View>
-        <DateTimePicker value={pending} mode="date" display="inline" locale="ja-JP" themeVariant="light" accentColor="#E07A5F" onChange={(_, date) => { if (date) setPending(date); }} />
+        <DateTimePicker value={pending} mode="date" display="inline" locale="ja-JP" themeVariant="light" accentColor={color.ikura} onChange={(_, date) => { if (date) setPending(date); }} />
       </View>
     </Modal>}
   </View>;
@@ -72,23 +73,23 @@ export function DateField({ value, onChange, guessed = false, notes = [] }: { va
 const s = StyleSheet.create({
   field: { marginBottom: 12 },
   labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
-  label: { fontSize: 13, fontWeight: '800', color: '#6D7C75' },
+  label: { fontSize: 12, fontWeight: '700', color: color.muted },
   flag: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   flagText: { color: danger, fontSize: 12, fontWeight: '800' },
-  box: { borderWidth: 1, borderColor: '#E1E8E4', backgroundColor: '#F2F5F3', borderRadius: 12, padding: 13, fontSize: 16, color: '#1A2521' },
+  box: { backgroundColor: color.sunken, borderRadius: radius.md, paddingVertical: 12, paddingHorizontal: 14, fontSize: 16, color: color.ink, borderWidth: 1.5, borderColor: 'transparent' },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  value: { fontSize: 16, color: '#1A2521', fontWeight: '600' },
-  attention: { borderColor: danger, borderWidth: 2, backgroundColor: '#FDF0EE' },
+  value: { fontSize: 16, color: color.ink, fontWeight: '600' },
+  attention: { borderColor: danger, backgroundColor: color.dangerSoft },
   chips: { flexDirection: 'row', gap: 6, marginTop: 8 },
-  chip: { borderWidth: 1, borderColor: '#D2DCD6', backgroundColor: '#FFFFFF', paddingVertical: 5, paddingHorizontal: 11, borderRadius: 14 },
-  chipActive: { backgroundColor: '#2A3A34', borderColor: '#2A3A34' },
-  chipText: { color: '#4A5B53', fontSize: 12, fontWeight: '700' },
+  chip: { borderWidth: 1, borderColor: color.line, backgroundColor: color.surface, paddingVertical: 5, paddingHorizontal: 11, borderRadius: radius.pill },
+  chipActive: { backgroundColor: color.ink, borderColor: color.ink },
+  chipText: { color: color.inkSoft, fontSize: 12, fontWeight: '700' },
   chipTextActive: { color: '#FFFFFF' },
   note: { color: danger, fontSize: 12, lineHeight: 17, marginTop: 6 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,.3)' },
-  sheet: { backgroundColor: '#FFFFFF', paddingBottom: 30, borderTopLeftRadius: 18, borderTopRightRadius: 18 },
-  sheetBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, borderBottomWidth: 1, borderBottomColor: '#E1E8E4' },
-  sheetTitle: { fontWeight: '800', color: '#1A2521' },
-  sheetCancel: { color: '#6D7C75', fontWeight: '700' },
-  sheetDone: { color: '#E07A5F', fontWeight: '900' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(30,22,23,.35)' },
+  sheet: { backgroundColor: color.surface, paddingBottom: 30, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
+  sheetBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.line },
+  sheetTitle: { fontWeight: '800', color: color.ink },
+  sheetCancel: { color: color.muted, fontWeight: '700' },
+  sheetDone: { color: color.ikura, fontWeight: '900' },
 });
