@@ -11,8 +11,10 @@ import { fillMissingDate, guessImageSource } from '../services/expenseHelpers';
 import { Button, ButtonRow, Chip } from '../ui/kit';
 
 export type ReviewedCandidate = PaymentCandidate & { imageUri:string };
+/** An image handed to the flow from outside: the share sheet or 最新スクショ. */
+export type IncomingImage = { uri:string; fileName?:string|null; mimeType?:string|null; width?:number|null; height?:number|null };
 const LIMIT=10;
-export function CaptureFlow({visible,onClose,onDiscard,onComplete,onDirty,entry,focusUri}:{visible:boolean;onClose:()=>void;onDiscard:()=>void;onComplete:(rows:ReviewedCandidate[],signature:string)=>void;onDirty:(dirty:boolean)=>void;entry:'camera'|'gallery'|'review';focusUri?:string}) {
+export function CaptureFlow({visible,onClose,onDiscard,onComplete,onDirty,entry,focusUri,incoming=[]}:{visible:boolean;onClose:()=>void;onDiscard:()=>void;onComplete:(rows:ReviewedCandidate[],signature:string)=>void;onDirty:(dirty:boolean)=>void;entry:'camera'|'gallery'|'review'|'shared';focusUri?:string;incoming?:IncomingImage[]}) {
   const [photos,setPhotos]=useState<ReviewPhoto[]>([]);
   const [stage,setStage]=useState<'capture'|'review'|'processing'>('capture');
   const [index,setIndex]=useState(0);
@@ -27,6 +29,7 @@ export function CaptureFlow({visible,onClose,onDiscard,onComplete,onDirty,entry,
   const results=useRef(new Map<string,ReviewedCandidate[]>());
   const attempted=useRef(new Set<string>());
   const galleryLaunchPending=useRef(false);
+  const sharedPending=useRef(false);
   const photo=photos[index];
   useEffect(()=>onDirty(photos.length>0),[photos.length,onDirty]);
   useEffect(()=>{alive.current=true;return ()=>{alive.current=false; generation.current++; void cleanupReview(generated.current);};},[]);
@@ -61,9 +64,20 @@ export function CaptureFlow({visible,onClose,onDiscard,onComplete,onDirty,entry,
     if(!visible)return;
     setEditingCrop(false);setOriginal(false);setShowAdjustments(entry==='review');setRetakeId(undefined);
     if(entry==='review' && photos.length) {setStage('review');setIndex(Math.max(0,photos.findIndex(p=>p.previewUri===focusUri)));}
-    else {setStage('capture');galleryLaunchPending.current=entry==='gallery';}
+    else {setStage('capture');galleryLaunchPending.current=entry==='gallery';sharedPending.current=entry==='shared';}
   },[visible]);
+  /** Shared or latest-screenshot images: classify each, then read them straight away (no camera, no picker). */
+  const importIncoming=()=>void work(async token=>{
+    const screen=Dimensions.get('screen');
+    const sized=await Promise.all(incoming.slice(0,LIMIT).map(item=>item.width&&item.height?Promise.resolve(item):new Promise<IncomingImage>(resolve=>Image.getSize(item.uri,(width,height)=>resolve({...item,width,height}),()=>resolve(item)))));
+    if(!active(token)) return;
+    const added=sized.map(item=>newPhoto(item.uri,item.width&&item.height?guessImageSource({uri:item.uri,fileName:item.fileName,mimeType:item.mimeType,width:item.width,height:item.height},screen):'screenshot'));
+    if(!added.length) { onClose(); return; }
+    setPhotos(added);
+    await readPhotos(added,token);
+  });
   const showGallery=()=>{
+    if(sharedPending.current) { sharedPending.current=false; importIncoming(); return; }
     if(!galleryLaunchPending.current)return;
     galleryLaunchPending.current=false;
     // Wait until the full-screen modal is presented before opening the native picker.

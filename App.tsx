@@ -4,7 +4,10 @@ import { Outfit_600SemiBold, Outfit_700Bold, Outfit_800ExtraBold, useFonts } fro
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { ActivityIndicator, Alert, type AlertButton, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { CaptureFlow, type ReviewedCandidate } from './src/components/CaptureFlow';
+import { CaptureFlow, type IncomingImage, type ReviewedCandidate } from './src/components/CaptureFlow';
+import { clearSharedPayloads, useIncomingShare } from 'expo-sharing';
+import { Linking, Platform } from 'react-native';
+import { findLatestScreenshot } from './src/services/latestScreenshot';
 import { BatchReview, selectedByDefault, type BatchRow } from './src/components/BatchReview';
 import { Toast, type ToastMessage } from './src/components/Toast';
 import { withSuggestedCategories, withSuggestedPayment } from './src/services/categorySuggest';
@@ -56,7 +59,8 @@ export default function App() {
   const [batch, setBatch] = useState<BatchRow[]>([]);
   const [batchEditKey, setBatchEditKey] = useState<string>();
   const [captureVisible,setCaptureVisible]=useState(false);
-  const [captureEntry,setCaptureEntry]=useState<'camera'|'gallery'|'review'>('camera');
+  const [captureEntry,setCaptureEntry]=useState<'camera'|'gallery'|'review'|'shared'>('camera');
+  const [incoming,setIncoming]=useState<IncomingImage[]>([]);
   const [captureDirty,setCaptureDirty]=useState(false);
   const [captureSession,setCaptureSession]=useState(0);
   const batchSignature=useRef('');
@@ -84,6 +88,32 @@ export default function App() {
   const chooseImage = (camera:boolean) => {if(!busy.current) {setCaptureEntry(imageUri?'review':camera?'camera':'gallery');setCaptureVisible(true);}};
   const openCamera = () => { if(!busy.current) { setCaptureEntry('camera'); setCaptureVisible(true); } };
   const openGallery = () => { if(!busy.current) { setCaptureEntry('gallery'); setCaptureVisible(true); } };
+  /** Read images handed in from outside (share sheet, 最新スクショ) in a fresh capture session. */
+  const openIncoming = (images: IncomingImage[]) => {
+    if (!images.length || busy.current) return;
+    setIncoming(images); setCaptureEntry('shared'); setCaptureSession((n) => n + 1); setCaptureVisible(true);
+  };
+  const [findingShot, setFindingShot] = useState(false);
+  const openLatestScreenshot = async () => {
+    if (busy.current || findingShot) return;
+    setFindingShot(true);
+    try {
+      const result = await findLatestScreenshot();
+      if (result.status === 'found') { const t = result.shot.createdAt ? new Date(result.shot.createdAt) : undefined; if (t) notify(`${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')} のスクショを読み取ります`); openIncoming([{ uri: result.shot.uri, fileName: result.shot.fileName, width: result.shot.width, height: result.shot.height }]); }
+      else if (result.status === 'denied') Alert.alert('写真へのアクセスが必要です', '最新のスクリーンショットを探すには、写真へのアクセスを許可してください。', [{ text: '戻る', style: 'cancel' }, { text: '設定を開く', onPress: () => void Linking.openSettings() }]);
+      else if (result.status === 'none') Alert.alert('スクリーンショットが見つかりません', '最近の写真にスクリーンショットがありませんでした。「画像」から選んでください。');
+    } catch { Alert.alert('スクリーンショットを読み込めませんでした', '「画像」から選んでください。'); }
+    finally { setFindingShot(false); }
+  };
+  // Images shared to ikura from another app (Share › ikura). Payloads are cleared once handed over.
+  const { resolvedSharedPayloads } = useIncomingShare();
+  useEffect(() => {
+    if (!ready) return;
+    const images = resolvedSharedPayloads.flatMap((p) => p.contentType === 'image' && p.contentUri ? [{ uri: p.contentUri, fileName: p.originalName, mimeType: p.contentMimeType }] : []);
+    if (!images.length) return;
+    clearSharedPayloads();
+    openIncoming(images);
+  }, [resolvedSharedPayloads, ready]);
   const snapshotOf=(d:ExpenseDraft,rows:BatchRow[])=>JSON.stringify([d.storeName,d.date,d.amount,d.categories,d.paymentMethod,d.note,rows.map(r=>[r.selected,r.draft.storeName,r.draft.date,r.draft.amount,r.draft.categories,r.draft.paymentMethod])]);
   const acceptImages=(rows:ReviewedCandidate[],signature:string)=>{
     if(signature===batchSignature.current) {setCaptureVisible(false);setTab(batch.length?'batch':'add');return;}
@@ -204,6 +234,7 @@ export default function App() {
         <Pressable accessibilityRole="button" accessibilityLabel="手入力で追加" style={({ pressed }) => [s.pillItem, pressed && s.pillPressed]} onPress={openManual}><Ionicons name="create-outline" size={labels ? 19 : 22} color={color.ink} />{labels && <Text style={s.pillText}>手入力</Text>}</Pressable>
         <View style={s.pillDivider} />
         <Pressable accessibilityRole="button" accessibilityLabel="写真を選択" style={({ pressed }) => [s.pillItem, pressed && s.pillPressed]} onPress={openGallery}><Ionicons name="images-outline" size={labels ? 19 : 22} color={color.ink} />{labels && <Text style={s.pillText}>画像</Text>}</Pressable>
+        {Platform.OS !== 'web' && <><View style={s.pillDivider} /><Pressable accessibilityRole="button" accessibilityLabel="最新のスクリーンショットを読み取る" disabled={findingShot} style={({ pressed }) => [s.pillItem, pressed && s.pillPressed, findingShot && { opacity: 0.4 }]} onPress={() => void openLatestScreenshot()}><Ionicons name="phone-portrait-outline" size={labels ? 19 : 22} color={color.ink} />{labels && <Text style={s.pillText}>最新スクショ</Text>}</Pressable></>}
         <Pressable accessibilityRole="button" accessibilityLabel="カメラで撮影" style={({ pressed }) => [s.pillCamera, pressed && { backgroundColor: color.ikuraDeep }]} onPress={openCamera}><Ionicons name="camera" size={labels ? 20 : 24} color="white" />{labels && <Text style={[s.pillText, { color: 'white' }]}>撮影</Text>}</Pressable>
       </View>
     </View>}
@@ -215,7 +246,7 @@ export default function App() {
         <Text style={[s.navText, on && s.navTextOn]}>{label}</Text>
       </Pressable>; })}
     </View></SafeAreaView>
-    <CaptureFlow key={captureSession} visible={captureVisible} entry={captureEntry} focusUri={imageUri} onClose={()=>setCaptureVisible(false)} onDiscard={resetForm} onComplete={acceptImages} onDirty={setCaptureDirty}/>
+    <CaptureFlow key={captureSession} visible={captureVisible} entry={captureEntry} incoming={incoming} focusUri={imageUri} onClose={()=>setCaptureVisible(false)} onDiscard={resetForm} onComplete={acceptImages} onDirty={setCaptureDirty}/>
   </SafeAreaView></SafeAreaProvider></UiPrefsContext.Provider>;
 }
 
