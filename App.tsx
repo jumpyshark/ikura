@@ -8,7 +8,7 @@ import { CaptureFlow, type ReviewedCandidate } from './src/components/CaptureFlo
 import { BatchReview, selectedByDefault, type BatchRow } from './src/components/BatchReview';
 import { Toast, type ToastMessage } from './src/components/Toast';
 import { withSuggestedCategories, withSuggestedPayment } from './src/services/categorySuggest';
-import { findDuplicates } from './src/services/duplicates';
+import { findDuplicates, findSimilar } from './src/services/duplicates';
 import { categoryTotals, isSavable, localDate, tagsOf } from './src/services/expenseHelpers';
 import { transactionLabels, type PaymentCandidate } from './src/services/payments';
 import { defaultSettings, deleteExpense, insertExpense, loadExpenses, loadSettings, saveSettings, updateExpense } from './src/services/storage';
@@ -26,6 +26,7 @@ import appConfig from './app.json';
 type Tab = 'home' | 'add' | 'batch' | 'history' | 'stats' | 'settings';
 type IconName = ComponentProps<typeof Ionicons>['name'];
 const blank = (): ExpenseDraft => ({ storeName: '', date: localDate(), amount: '', category: 'その他', categories: ['その他'], paymentMethod: '未設定', note: '', sourceType: 'receipt', confidence: 1, rawText: '' });
+const shortDay = (date: string) => { const [, m, d] = date.split('-').map(Number); return `${m}/${d}`; };
 const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
 const monthLabel = (key: string) => { const [y, m] = key.split('-'); return `${y}年${Number(m)}月`; };
 const shiftMonth = (key: string, step: number) => { const [y, m] = key.split('-').map(Number); return monthKey(new Date(y!, m! - 1 + step, 1)); };
@@ -59,6 +60,10 @@ export default function App() {
   const [captureDirty,setCaptureDirty]=useState(false);
   const [captureSession,setCaptureSession]=useState(0);
   const batchSignature=useRef('');
+  /** Snapshot of what the last scan produced, to tell untouched results from edited ones. */
+  const scanSnapshot=useRef('');
+  /** The user already chose 続ける on the 似た支出 warning for this scan, so don't warn again on save. */
+  const similarAcknowledged=useRef(false);
   const [candidateKind, setCandidateKind] = useState<PaymentCandidate['kind']>('expense');
   const notify = (text: string, onAction?: () => void, actionLabel?: string) => setToast({ id: Date.now(), text, onAction, actionLabel });
   const initialize = () => Promise.all([loadExpenses(), loadSettings()]).then(([e, s]) => { setExpenses(e); setSettings(s); setReady(true); }).catch(() => Alert.alert('データを読み込めません', '保存済みデータを保護するため、再読み込みしてください。', [{text:'再試行', onPress:initialize}]));
@@ -72,23 +77,36 @@ export default function App() {
   const duplicateKeys = useMemo(() => new Set(batch.filter((row) => findDuplicates(row.draft, expenses).length).map((row) => row.key)), [batch, expenses]);
 
   const refreshExpenses = async () => setExpenses(await loadExpenses());
-  const resetForm = () => { setDraft(blank()); setImageUri(undefined); setEditingId(undefined); setBatch([]); setBatchEditKey(undefined); setCandidateKind('expense');setCaptureVisible(false);setCaptureSession(n=>n+1);batchSignature.current=''; };
+  const resetForm = () => { setDraft(blank()); setImageUri(undefined); setEditingId(undefined); setBatch([]); setBatchEditKey(undefined); setCandidateKind('expense');setCaptureVisible(false);setCaptureSession(n=>n+1);batchSignature.current='';scanSnapshot.current='';similarAcknowledged.current=false; };
   const cancelCapture = () => { if(saving)return;
     if(!batch.length && !captureDirty && !draft.storeName && !draft.amount && !draft.rawText) { resetForm(); setTab('home'); return; }
     Alert.alert('未保存の内容を破棄しますか？','画像と入力内容が消えます。保存済みの支出は残ります。',[{text:'戻る',style:'cancel'},{text:'破棄する',style:'destructive',onPress:()=>{busy.current=false;resetForm();setTab('home');}}]); };
   const chooseImage = (camera:boolean) => {if(!busy.current) {setCaptureEntry(imageUri?'review':camera?'camera':'gallery');setCaptureVisible(true);}};
   const openCamera = () => { if(!busy.current) { setCaptureEntry('camera'); setCaptureVisible(true); } };
   const openGallery = () => { if(!busy.current) { setCaptureEntry('gallery'); setCaptureVisible(true); } };
+  const snapshotOf=(d:ExpenseDraft,rows:BatchRow[])=>JSON.stringify([d.storeName,d.date,d.amount,d.categories,d.paymentMethod,d.note,rows.map(r=>[r.selected,r.draft.storeName,r.draft.date,r.draft.amount,r.draft.categories,r.draft.paymentMethod])]);
   const acceptImages=(rows:ReviewedCandidate[],signature:string)=>{
     if(signature===batchSignature.current) {setCaptureVisible(false);setTab(batch.length?'batch':'add');return;}
-    const accept=()=>{
+    const drafts=rows.map(row=>learned(row.draft));
+    const accept=(acknowledged:boolean)=>{
       const first=rows[0];if(!first)return;
-      batchSignature.current=signature;setEditingId(undefined);setCaptureVisible(false);
-      if(rows.length===1) {setBatch([]);setBatchEditKey(undefined);setDraft(learned(first.draft));setImageUri(first.imageUri);setCandidateKind(first.kind);setTab('add');}
-      else {setBatch(rows.map((row,i)=>({key:`${signature}#${i}`,draft:learned(row.draft),kind:row.kind,imageUri:row.imageUri,selected:selectedByDefault(row.kind)})));setBatchEditKey(undefined);setImageUri(undefined);setTab('batch');}
+      batchSignature.current=signature;similarAcknowledged.current=acknowledged;setEditingId(undefined);setCaptureVisible(false);
+      if(rows.length===1) {setBatch([]);setBatchEditKey(undefined);setDraft(drafts[0]!);setImageUri(first.imageUri);setCandidateKind(first.kind);setTab('add');scanSnapshot.current=snapshotOf(drafts[0]!,[]);}
+      else {const next=rows.map((row,i)=>({key:`${signature}#${i}`,draft:drafts[i]!,kind:row.kind,imageUri:row.imageUri,selected:selectedByDefault(row.kind)}));setBatch(next);setBatchEditKey(undefined);setImageUri(undefined);setTab('batch');scanSnapshot.current=snapshotOf(draft,next);}
     };
-    if(batch.length || draft.rawText || draft.storeName || draft.amount) Alert.alert('読み取り結果を更新しますか？','現在の未保存の入力内容が新しい読み取り結果に置き換わります。',[{text:'戻る',style:'cancel'},{text:'更新する',onPress:accept}]);
-    else accept();
+    // Unsaved work only counts if the user changed it: an untouched earlier scan is simply replaced.
+    const hasContent=Boolean(batch.length || draft.rawText || draft.storeName || draft.amount);
+    const edited=hasContent && snapshotOf(draft,batch)!==scanSnapshot.current;
+    const similar=drafts.flatMap(d=>findSimilar(d,expenses).slice(0,1).map(m=>({d,m}))).slice(0,3);
+    if(!similar.length && !edited) { accept(false); return; }
+    const lines=[
+      ...similar.map(({m})=>`・${shortDay(m.item.date)} ${m.item.storeName} ${yen(Number(m.item.amount))}（${m.reason}）`),
+      edited ? `${similar.length?'\n':''}入力中の内容は、この読み取り結果に置き換わります。` : '',
+    ].filter(Boolean);
+    Alert.alert(similar.length?'似た支出がすでに保存されています':'入力中の内容を置き換えますか？', (similar.length?'同じ支出を二重に記録していないか確認してください。\n\n':'')+lines.join('\n'), [
+      {text:'やめる',style:'cancel',onPress:()=>{ if(!hasContent) resetForm(); else setCaptureVisible(false); }},
+      {text:'続ける',onPress:()=>accept(similar.length>0)},
+    ]);
   };
   const withTags=(d:ExpenseDraft):ExpenseDraft=>({...d,categories:tagsOf(d),category:tagsOf(d)[0]!});
   const clean=(d:ExpenseDraft):ExpenseDraft=>({...withTags(d),dateGuessed:undefined,categoryTouched:undefined,categorySource:undefined,paymentTouched:undefined,paymentSource:undefined});
@@ -99,7 +117,7 @@ export default function App() {
     if (batchEditKey) { setBatch(rows=>rows.map(row=>row.key===batchEditKey?{...row,draft,selected:true}:row)); setBatchEditKey(undefined); setDraft(blank()); setImageUri(undefined); setTab('batch'); return; }
     if (!isSavable(draft)) return Alert.alert('入力確認', '店舗名、日付、0円より大きい金額を入力してください。');
     if (!confirmed) {
-      const matches=findDuplicates(draft,expenses,editingId);
+      const matches=similarAcknowledged.current?[]:findDuplicates(draft,expenses,editingId);
       if(matches.length || candidateKind !== 'expense') {
         Alert.alert('保存前の確認', [candidateKind!=='expense' ? `取引種別：${transactionLabels[candidateKind]}。支出として保存しますか？` : '', ...matches.slice(0,3).map(m=>`${m.reason}\n${m.item.date} ${m.item.storeName} ${yen(Number(m.item.amount))}`)].filter(Boolean).join('\n\n'), [{text:'戻る',style:'cancel'},{text:'支出として保存',onPress:()=>void submit(true)}]);
         return;
@@ -116,7 +134,7 @@ export default function App() {
     if (busy.current) return;
     const chosen = batch.filter((row) => row.selected);
     const invalid = chosen.filter((row) => !isSavable(row.draft));
-    const duplicates = chosen.filter((row) => duplicateKeys.has(row.key) && isSavable(row.draft));
+    const duplicates = similarAcknowledged.current ? [] : chosen.filter((row) => duplicateKeys.has(row.key) && isSavable(row.draft));
     const nonPurchase = chosen.filter((row) => row.kind !== 'expense' && isSavable(row.draft));
     if (!mode && (invalid.length || duplicates.length || nonPurchase.length)) {
       const lines = [

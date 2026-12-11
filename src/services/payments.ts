@@ -1,6 +1,6 @@
 import type { ExpenseDraft } from '../types/expense';
 import type { MerchantRule } from './database';
-import { normalize, parseReceiptText, parseStructuredReceipt, reconstructReceiptRows, type PositionedTextLine } from './parser';
+import { cleanStoreName, normalize, parseReceiptText, parseStructuredReceipt, reconstructReceiptRows, type PositionedTextLine } from './parser';
 
 export type TransactionKind = 'expense' | 'income' | 'topup' | 'transfer' | 'refund' | 'pending' | 'unknown';
 
@@ -158,7 +158,7 @@ function parseBlock(inputRows: string[], rules: MerchantRule[], defaultPaymentMe
   );
 
   const placeholder = rows.some((row) => placeholderMerchant.test(row));
-  const detectedStoreName = explicitMerchant || paymentTargetMatch || (placeholder ? '' : genericStoreLine) || '';
+  const detectedStoreName = cleanStoreName(explicitMerchant || paymentTargetMatch || (placeholder ? '' : genericStoreLine) || '');
   draft.storeName = detectedStoreName;
   draft.category = detectedStoreName ? parseReceiptText([detectedStoreName], rules).category : 'その他';
   if (bankDebitMarker.test(text)) {

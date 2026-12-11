@@ -1,6 +1,6 @@
 import type { ExpenseDraft } from '../types/expense';
 import type { MerchantRule } from './database';
-import { categoryFromKeywords, categoryFromText, findKnownMerchant, merchantCatalog } from './merchants';
+import { categoryFromKeywords, categoryFromText, findKnownMerchant, merchantCatalog, merchantKey } from './merchants';
 
 export interface PositionedTextLine {
   text: string;
@@ -191,6 +191,28 @@ export function detectReceiptPayment(text: string): string | undefined {
   if (brand) return brand[1];
   if (/現金|お預り|お預かり|預り金|お釣り|釣銭/.test(t)) return '現金';
   return undefined;
+}
+
+/**
+ * Tidies a store name read from a screenshot:
+ * - removes amounts that OCR joined onto the same line ("Uber Eats ¥1,270", "… 1,270"),
+ * - drops logo text printed before the name ("uber Uber Eats" → "Uber Eats", "Uber Eats Uber Eats" → "Uber Eats").
+ */
+export function cleanStoreName(name: string): string {
+  let n = normalize(name)
+    .replace(/(?:^|\s)[-+]?\s*(?:[¥￥]|JPY)\s*-?\d[\d,]*(?:\.\d+)?/gi, ' ')
+    .replace(/-?\d[\d,]*(?:\.\d+)?\s*(?:円|yen\b|JPY\b)/gi, ' ')
+    .replace(/\s+-?\d{1,3}(?:,\d{3})+\s*$/, '')
+    .replace(/\s+\d{3,}\s*$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const words = n.split(' ');
+  for (let i = 1; i < words.length; i++) {
+    const head = merchantKey(words.slice(0, i).join(''));
+    const rest = merchantKey(words.slice(i).join(''));
+    if (head.length >= 2 && rest.startsWith(head)) { n = words.slice(i).join(' '); break; }
+  }
+  return n;
 }
 
 /** Detects purchase date from text including Western calendar, Wareki (Reiwa, Heisei), and 2-digit years */
