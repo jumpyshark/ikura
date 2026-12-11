@@ -107,8 +107,8 @@ export function Button({ label, icon, onPress, variant = 'secondary', size = 'md
   const showLabel = keepLabel || showButtonLabels;
   return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
     hitSlop={showLabel ? undefined : 4}
-    style={({ pressed }) => [k.button, size === 'sm' && k.buttonSm, !showLabel && (size === 'sm' ? k.iconOnlySm : k.iconOnly), { backgroundColor: pressed ? v.pressed : v.bg }, grow && { flexGrow: 1 }, disabled && { opacity: 0.4 }]}>
-    <Ionicons name={icon} size={showLabel ? (size === 'sm' ? 15 : 18) : (size === 'sm' ? 17 : 21)} color={v.fg} />
+    style={({ pressed }) => [k.button, size === 'sm' && k.buttonSm, !showLabel && !grow && (size === 'sm' ? k.iconOnlySm : k.iconOnly), { backgroundColor: pressed ? v.pressed : v.bg }, grow && k.grow, disabled && { opacity: 0.4 }]}>
+    <Ionicons name={icon} size={showLabel ? (size === 'sm' ? 15 : 19) : (size === 'sm' ? 17 : 23)} color={v.fg} />
     {showLabel && <Text style={[k.buttonText, size === 'sm' && k.buttonTextSm, { color: v.fg }]} numberOfLines={1}>{label}</Text>}
   </Pressable>;
 }
@@ -158,9 +158,11 @@ export const k = StyleSheet.create({
   note: { color: color.danger, fontSize: 12, lineHeight: 17, marginTop: 6 },
   flag: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   flagText: { color: color.danger, fontSize: 12, fontWeight: '800' },
-  button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 44, paddingHorizontal: 13, borderRadius: radius.md, flexShrink: 1, minWidth: 0 },
+  button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 48, paddingHorizontal: 14, borderRadius: radius.md, flexShrink: 1, minWidth: 0 },
   buttonSm: { height: 34, paddingHorizontal: 11, gap: 4, borderRadius: radius.sm },
-  iconOnly: { width: 44, paddingHorizontal: 0 },
+  iconOnly: { width: 54, paddingHorizontal: 0 },
+  /** The main action in a row takes all remaining width. */
+  grow: { flexGrow: 1, flexBasis: 0, minWidth: 120 },
   iconOnlySm: { width: 34, paddingHorizontal: 0 },
   buttonText: { fontSize: 14, fontWeight: '800' },
   buttonTextSm: { fontSize: 12.5 },

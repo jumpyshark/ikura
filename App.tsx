@@ -209,7 +209,7 @@ const s = StyleSheet.create({
   page: { width: '100%', maxWidth: 680, alignSelf: 'center', paddingHorizontal: space.lg, paddingBottom: 150 },
   resume: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: color.ikuraSoft, padding: 12, borderRadius: 14, marginBottom: space.md },
   resumeText: { flex: 1, color: color.ikuraDeep, fontWeight: '800' },
-  dock: { position: 'absolute', left: 0, right: 0, bottom: 80, alignItems: 'center', zIndex: 50 },
+  dock: { position: 'absolute', left: 0, right: 0, bottom: 80, alignItems: 'flex-end', paddingRight: space.lg, zIndex: 50 },
   pill: { flexDirection: 'row', alignItems: 'center', backgroundColor: color.surface, borderRadius: 30, padding: 5, borderWidth: StyleSheet.hairlineWidth, borderColor: color.line, shadowColor: '#3A1A10', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.16, shadowRadius: 14, elevation: 6 },
   pillItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, height: 46, minWidth: 50, paddingHorizontal: 13, borderRadius: 23 },
   pillPressed: { backgroundColor: color.sunken },
