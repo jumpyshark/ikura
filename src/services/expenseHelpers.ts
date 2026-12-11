@@ -29,7 +29,7 @@ export function toggleTag<T extends ExpenseDraft>(draft: T, tag: string): T {
   const current = tagsOf(draft);
   const next = current.includes(tag) ? current.filter((t) => t !== tag) : [...current, tag];
   if (!next.length) return draft;
-  return { ...draft, categories: next, category: next[0]! };
+  return { ...draft, categories: next, category: next[0]!, categoryTouched: true, categorySource: undefined };
 }
 
 /**

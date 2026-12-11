@@ -1,12 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getDatabase } from './database';
-import type { AppSettings, Expense } from '../types/expense';
+import type { Expense } from '../types/expense';
 import { tagsOf } from './expenseHelpers';
 
 const LEGACY_KEY = 'receiptlog.expenses.v1';
 const MIGRATION_KEY = 'receiptlog.sqlite.migrated.v2';
-const SETTINGS_KEY = 'receiptlog.settings.v1';
-export const defaultSettings: AppSettings = { monthlyBudget: 50000, categories: ['食費', '日用品', '交通費', '娯楽', '医療', 'その他'], aiFallbackEnabled: false };
+export { defaultSettings, loadSettings, saveSettings } from './settings';
 
 type ExpenseRow = { id:string; store_name:string; purchase_date:string; amount:string; category:string; payment_method:string; note:string; source_type:Expense['sourceType']; confidence:number; raw_text:string; image_uri:string|null; categories:string|null; created_at:number };
 const parseTags = (raw: string|null, fallback: string): string[] => {
@@ -49,5 +48,4 @@ export async function deleteExpense(id: string): Promise<void> {
   await db.runAsync('DELETE FROM expenses WHERE id=?',id);
 }
 
-export async function loadSettings(): Promise<AppSettings> { const value=await AsyncStorage.getItem(SETTINGS_KEY); return value?{...defaultSettings,...JSON.parse(value) as AppSettings}:defaultSettings; }
-export async function saveSettings(settings: AppSettings): Promise<void> { await AsyncStorage.setItem(SETTINGS_KEY,JSON.stringify(settings)); }
+

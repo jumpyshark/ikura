@@ -1,6 +1,6 @@
 import type { ExpenseDraft } from '../types/expense';
 import type { MerchantRule } from './database';
-import { categoryFromKeywords, findKnownMerchant, merchantCatalog } from './merchants';
+import { categoryFromKeywords, categoryFromText, findKnownMerchant, merchantCatalog } from './merchants';
 
 export interface PositionedTextLine {
   text: string;
@@ -150,7 +150,8 @@ export function detectMerchant(lines: string[], rules: MerchantRule[]) {
   });
 
   const name = explicitName || generic || fallback || '';
-  const hinted = categoryFromKeywords(name);
+  // Store name first; if it says nothing, look at the item lines (ガソリン, 処方, 洗剤 …).
+  const hinted = categoryFromKeywords(name) ?? categoryFromText(lines);
 
   const storeConfidence = explicitName ? 0.95 : generic ? 0.75 : fallback ? 0.5 : 0;
   const categoryConfidence = hinted ? 0.65 : 0.25;
